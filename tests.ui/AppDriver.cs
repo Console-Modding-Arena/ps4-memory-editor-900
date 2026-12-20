@@ -111,6 +111,7 @@ public sealed class AppDriver : IDisposable
     }
 
     const uint BM_CLICK = 0x00F5;
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern int GetSystemMetrics(int index); // 0/1 = screen width/height
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 
     public void Press(string automationId) { WaitEnabled(automationId); Press(Find(automationId)); }
@@ -253,7 +254,14 @@ public sealed class AppDriver : IDisposable
         try
         {
             string safe = new string(step.Select(c => char.IsLetterOrDigit(c) || c == '-' ? c : '_').ToArray());
-            Capture.Screen().ToFile(Path.Combine(ScreenshotDir(), $"{scenario}-{++shot:00}-{safe}.png"));
+            string file = Path.Combine(ScreenshotDir(), $"{scenario}-{++shot:00}-{safe}.png");
+            // just the app's windows (main + dialogs on top), not the whole desktop; whole screen as a fallback
+            var area = AppWindows().Select(w => { try { return w.BoundingRectangle; } catch { return System.Drawing.Rectangle.Empty; } })
+                .Where(r => r.Width > 0 && r.Height > 0)
+                .Aggregate(System.Drawing.Rectangle.Empty, (a, r) => a.IsEmpty ? r : System.Drawing.Rectangle.Union(a, r));
+            area = System.Drawing.Rectangle.Intersect(area, new System.Drawing.Rectangle(0, 0, GetSystemMetrics(0), GetSystemMetrics(1)));
+            if (area.Width > 50 && area.Height > 50) Capture.Rectangle(area).ToFile(file);
+            else Capture.Screen().ToFile(file);
         }
         catch { /* evidence only */ }
     }

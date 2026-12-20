@@ -151,8 +151,10 @@ public class EndToEndTests : IDisposable
             var otherBefore = world.Read(SlotAddress(P, Wwe2k19.WrestlerInfo.Address, 101), P.SlotSize);
 
             ui.SelectSlot(slot);
+            ui.Screenshot("slot-selected");
             ui.Press("btnPofo");
             ui.OpenFile(pofo, "Choose wrestler info");
+            ui.Screenshot("pofo-chosen");
             ui.WaitFor(() => ui.RowText(slot).Contains("Test Star.pofo"), "pofo cell to turn green");
             ui.Press("btnMoveset");
             ui.OpenFile(moves, "Choose moveset");
@@ -267,9 +269,11 @@ public class EndToEndTests : IDisposable
             ui.Press(item); // mouse click, like a user
 
             string pofo = ModFile("batch.pofo", P.SlotSize, 11);
+            ui.Screenshot("batch-slot-selected");
             ui.Press(ui.FindByName("Import file... (or drop files here)", batch));
             ui.OpenFile(pofo, "Import into slot");
             ui.Answer("OK", "Import into slot 30");
+            ui.Screenshot("batch-imported");
 
             ui.Press(ui.FindByName("Inject into PS4 now", batch));
             string report = ui.Answer("OK", "Inject result");
