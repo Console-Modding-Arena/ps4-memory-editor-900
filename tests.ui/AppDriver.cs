@@ -155,19 +155,39 @@ public sealed class AppDriver : IDisposable
         {
             found = Dialogs().FirstOrDefault(w => titleContains == null || (w.Title ?? "").IndexOf(titleContains, StringComparison.OrdinalIgnoreCase) >= 0);
             return found != null;
-        }, "a dialog" + (titleContains == null ? "" : $" titled '{titleContains}'") + $" (open: {string.Join(", ", Dialogs().Select(d => d.Title))})");
+        }, "a dialog" + (titleContains == null ? "" : $" titled '{titleContains}'"));
         return found;
     }
 
-    public IEnumerable<Window> Dialogs()
+    public IEnumerable<Window> Dialogs() => AppWindows().Where(w => SafeClass(w) == "#32770").ToList();
+
+    // Main window plus every window it owns (dialogs, the advanced editor, the batch builder, their message boxes).
+    // Owned windows sit under their owner in the UI Automation tree, so this never scans the whole desktop.
+    public List<Window> AppWindows()
     {
-        var desktop = automation.GetDesktop();
-        var top = desktop.FindAllChildren(cf => cf.ByProcessId(app.ProcessId)).Select(e => e.AsWindow());
-        var all = top.Concat(top.SelectMany(w => SafeModal(w)));
-        return all.Where(w => w.ClassName == "#32770").GroupBy(w => w.Properties.NativeWindowHandle.ValueOrDefault).Select(g => g.First()).ToList();
+        var result = new List<Window>();
+        var seen = new HashSet<IntPtr>();
+        var queue = new Queue<Window>();
+        queue.Enqueue(Main);
+        while (queue.Count > 0)
+        {
+            var w = queue.Dequeue();
+            IntPtr h;
+            try { h = w.Properties.NativeWindowHandle.ValueOrDefault; } catch { continue; }
+            if (!seen.Add(h)) continue;
+            result.Add(w);
+            IEnumerable<Window> children;
+            try { children = w.FindAllChildren(cf => cf.ByControlType(ControlType.Window)).Select(e => e.AsWindow()).ToList(); }
+            catch { children = Enumerable.Empty<Window>(); } // busy or closing window: try again next poll
+            foreach (var c in children) queue.Enqueue(c);
+            foreach (var m in SafeModal(w)) queue.Enqueue(m);
+        }
+        return result;
     }
 
-    static IEnumerable<Window> SafeModal(Window w) { try { return w.ModalWindows; } catch { return Enumerable.Empty<Window>(); } }
+    static string SafeClass(Window w) { try { return w.ClassName; } catch { return null; } }
+    static string SafeTitle(Window w) { try { return w.Title; } catch { return null; } }
+    static IEnumerable<Window> SafeModal(Window w) { try { return w.ModalWindows.ToList(); } catch { return Enumerable.Empty<Window>(); } }
 
     public static string DialogText(Window dialog) =>
         string.Join("\n", dialog.FindAllDescendants(cf => cf.ByControlType(ControlType.Text)).Select(t => t.Name).Where(n => !string.IsNullOrEmpty(n)));
@@ -181,7 +201,8 @@ public sealed class AppDriver : IDisposable
         var b = d.FindFirstDescendant(cf => cf.ByName(button).And(cf.ByControlType(ControlType.Button)))
                 ?? Fail<AutomationElement>($"button '{button}' not in dialog '{d.Title}': {text}");
         Press(b);
-        WaitFor(() => !Dialogs().Any(x => x.Properties.NativeWindowHandle.ValueOrDefault == d.Properties.NativeWindowHandle.ValueOrDefault), "dialog to close");
+        IntPtr handle = d.Properties.NativeWindowHandle.ValueOrDefault;
+        WaitFor(() => !Dialogs().Any(x => x.Properties.NativeWindowHandle.ValueOrDefault == handle), "dialog to close");
         return text;
     }
 
@@ -195,7 +216,7 @@ public sealed class AppDriver : IDisposable
         name.AsTextBox().Text = path;
         Screenshot("file-dialog");
         Press(d.FindFirstDescendant(cf => cf.ByAutomationId("1").And(cf.ByControlType(ControlType.Button))));
-        WaitFor(() => !Dialogs().Any(x => (x.Title ?? "").IndexOf(titleContains, StringComparison.OrdinalIgnoreCase) >= 0), "file dialog to close");
+        WaitFor(() => !Dialogs().Any(x => (SafeTitle(x) ?? "").IndexOf(titleContains, StringComparison.OrdinalIgnoreCase) >= 0), "file dialog to close");
     }
 
     // Other top-level app windows (advanced editor, batch builder) by title.
@@ -204,10 +225,7 @@ public sealed class AppDriver : IDisposable
         Window w = null;
         WaitFor(() =>
         {
-            var desktop = automation.GetDesktop();
-            w = desktop.FindAllChildren(cf => cf.ByProcessId(app.ProcessId)).Select(e => e.AsWindow())
-                .Concat(SafeModal(Main))
-                .FirstOrDefault(x => (x.Title ?? "").IndexOf(titleContains, StringComparison.OrdinalIgnoreCase) >= 0 && x.ClassName != "#32770");
+            w = AppWindows().FirstOrDefault(x => (SafeTitle(x) ?? "").IndexOf(titleContains, StringComparison.OrdinalIgnoreCase) >= 0 && SafeClass(x) != "#32770");
             return w != null;
         }, $"window '{titleContains}'");
         return w;
@@ -240,7 +258,7 @@ public sealed class AppDriver : IDisposable
     {
         Screenshot("FAILED");
         string open = "";
-        try { open = string.Join(" || ", Dialogs().Select(d => d.Title + ": " + DialogText(d))); } catch { }
+        try { open = string.Join(" || ", AppWindows().Select(d => SafeTitle(d) + (SafeClass(d) == "#32770" ? ": " + DialogText(d) : ""))); } catch { }
         throw new Xunit.Sdk.XunitException(message + (open.Length > 0 ? $"\nOpen dialogs: {open}" : ""));
     }
 

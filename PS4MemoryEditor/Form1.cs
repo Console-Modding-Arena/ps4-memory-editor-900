@@ -44,6 +44,9 @@ namespace PS4_Elf_Loader {
         public Form1(ConsoleSession session) {
             this.session = session;
             InitializeComponent();
+            // fixed designer layout: scroll instead of hiding the bottom row behind the taskbar on short screens
+            AutoScroll = true;
+            Height = Math.Min(Height, Screen.PrimaryScreen.WorkingArea.Height);
             textBox1.Text = Properties.Settings.Default.PS4IP;
             comboBox2.Text = Properties.Settings.Default.PS4Version;
             ShowBytes(new byte[0x1000]);

@@ -191,6 +191,7 @@ namespace PS4_Elf_Loader {
             btnPofo.Enabled = btnMoveset.Enabled = btnClear.Enabled = loaded && !working && SelectedSlot.HasValue;
             step4.Enabled = !working;
             btnInject.Enabled = loaded && !working && batch.Entries.Count > 0;
+            btnInject.BackColor = btnInject.Enabled ? Color.FromArgb(46, 160, 67) : SystemColors.ControlDark; // flat buttons keep their colour when disabled
             chkUniverse.Enabled = loaded && !working;
             lblSummary.Text = batch == null ? "" : batch.Entries.Count == 0 ? "Choose files for a slot to enable Inject." : batch.Summary() + ", ready to inject.";
             if (!connected) {
