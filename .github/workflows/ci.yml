@@ -33,3 +33,29 @@ jobs:
             PS4MemoryEditor/bin/Release/net48/
             !PS4MemoryEditor/bin/Release/net48/**/*.pdb
           if-no-files-found: error
+
+  # End-to-end: the real exe driven through UI Automation against the fake PS4 (fake GoldHEN BinLoader + ps4debug + WWE 2K19).
+  ui-e2e:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build app
+        run: dotnet build PS4MemoryEditor/PS4MemoryEditor.csproj -c Release
+
+      - name: UI tests
+        env:
+          SCREENSHOTS_DIR: ${{ runner.temp }}/screens
+        run: dotnet test tests.ui/UiTests.csproj -c Release --logger "console;verbosity=normal" --blame-hang-timeout 4m
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ui-screenshots
+          path: ${{ runner.temp }}/screens
+          if-no-files-found: warn

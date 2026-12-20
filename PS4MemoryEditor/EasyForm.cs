@@ -50,12 +50,23 @@ namespace PS4_Elf_Loader {
             Size = new Size(900, 780);
             MinimumSize = new Size(760, 620);
             StartPosition = FormStartPosition.CenterScreen;
+            Height = Math.Min(780, Screen.PrimaryScreen.WorkingArea.Height); // small screens (and 1024x768 CI desktops)
             ipBox.Text = Properties.Settings.Default.PS4IP;
+            EnvOverrides.Apply(session, EnvOverrides.Process);
             BuildLayout();
+            NameControls();
             EnableFileDrop(slots);
             UpdateStates();
             FormClosing += OnClosing;
             FormClosed += (s, e) => { tips.Dispose(); try { session.Disconnect(); } catch (Exception) { } };
+        }
+
+        // Stable automation IDs for the end-to-end UI tests (UI Automation AutomationId = Control.Name).
+        private void NameControls() {
+            ipBox.Name = "ipBox"; btnConnect.Name = "btnConnect"; lblConnect.Name = "lblConnect";
+            games.Name = "games"; btnRefresh.Name = "btnRefresh"; btnLoad.Name = "btnLoad"; lblGame.Name = "lblGame";
+            search.Name = "search"; slots.Name = "slots"; btnPofo.Name = "btnPofo"; btnMoveset.Name = "btnMoveset"; btnClear.Name = "btnClear";
+            chkUniverse.Name = "chkUniverse"; btnInject.Name = "btnInject"; lblSummary.Name = "lblSummary"; lblStatus.Name = "lblStatus";
         }
 
         private static Label Status() => new Label { AutoSize = true, Padding = new Padding(8, 8, 0, 0) };
@@ -104,6 +115,11 @@ namespace PS4_Elf_Loader {
             slots.Columns.Add("Wrestler info (pofo)", 220);
             slots.Columns.Add("Moveset", 220);
             slots.SelectedIndexChanged += (s, e) => UpdateStates();
+            // Draw the pofo/moveset cells ourselves so their green stays visible on the selected (highlighted) row.
+            slots.OwnerDraw = true;
+            slots.DrawColumnHeader += (s, e) => e.DrawDefault = true;
+            slots.DrawItem += (s, e) => { }; // all drawing happens per cell below
+            slots.DrawSubItem += DrawSlotCell;
             slots.DoubleClick += async (s, e) => await ChooseFile(P);
             search.TextChanged += (s, e) => FillSlots();
             btnPofo = Btn("Choose pofo...", "Pick the wrestler info (pofo) file for the selected slot", async (s, e) => await ChooseFile(P));
@@ -131,6 +147,7 @@ namespace PS4_Elf_Loader {
             var restore = Link("Restore backup...", async (s, e) => await RestoreClick());
             var video = Link("How to use (video)", (s, e) => UiHelpers.OpenUrl(UiHelpers.VideoUrl));
             var backups = Link("Open backups folder", (s, e) => OpenBackupsFolder());
+            advanced.Name = "lnkAdvanced"; restore.Name = "lnkRestore"; video.Name = "lnkVideo"; backups.Name = "lnkBackups";
             step4 = Step("4  Inject", DockStyle.Bottom, 118);
             step4.Controls.Add(Body(Row(chkUniverse, btnInject, lblSummary), Row(advanced, restore, backups, video)));
 
@@ -179,6 +196,7 @@ namespace PS4_Elf_Loader {
             btnPofo.Enabled = btnMoveset.Enabled = btnClear.Enabled = loaded && !working && SelectedSlot.HasValue;
             step4.Enabled = !working;
             btnInject.Enabled = loaded && !working && batch.Entries.Count > 0;
+            btnInject.BackColor = btnInject.Enabled ? Color.FromArgb(46, 160, 67) : SystemColors.ControlDark; // flat buttons keep their colour when disabled
             chkUniverse.Enabled = loaded && !working;
             lblSummary.Text = batch == null ? "" : batch.Entries.Count == 0 ? "Choose files for a slot to enable Inject." : batch.Summary() + ", ready to inject.";
             if (!connected) {
@@ -319,7 +337,8 @@ namespace PS4_Elf_Loader {
             FillSlots();
         }
 
-        private static string BackupsRoot() => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Backups");
+        private static string BackupsRoot() =>
+            EnvOverrides.BackupsRoot(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Backups"), EnvOverrides.Process);
 
         // ================= step 3: slots =================
 
@@ -344,6 +363,16 @@ namespace PS4_Elf_Loader {
                 if (again != null) { again.Selected = true; again.EnsureVisible(); }
             }
             UpdateStates();
+        }
+
+        private void DrawSlotCell(object sender, DrawListViewSubItemEventArgs e) {
+            bool chosen = e.ColumnIndex >= 2 && e.SubItem.BackColor == PendingBack;
+            if (!chosen) { e.DrawDefault = true; return; }
+            using (var back = new SolidBrush(PendingBack)) e.Graphics.FillRectangle(back, e.Bounds);
+            if (e.Item.Selected) // keep the selection visible without hiding the green
+                using (var edge = new Pen(SystemColors.Highlight, 2)) e.Graphics.DrawRectangle(edge, e.Bounds.X + 1, e.Bounds.Y + 1, e.Bounds.Width - 2, e.Bounds.Height - 2);
+            TextRenderer.DrawText(e.Graphics, e.SubItem.Text, slots.Font, Rectangle.Inflate(e.Bounds, -4, 0), PendingFore,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
         }
 
         private void PaintCell(ListViewItem.ListViewSubItem cell, SlotTableSpec spec, int slot) {

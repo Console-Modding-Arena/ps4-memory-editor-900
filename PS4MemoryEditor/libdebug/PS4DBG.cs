@@ -397,13 +397,25 @@ namespace libdebug
         public static void ConnectWithTimeout(Socket socket, EndPoint endpoint, int timeoutMs)
         {
             if (timeoutMs <= 0) throw new ArgumentOutOfRangeException(nameof(timeoutMs), "Timeout must be positive.");
-            IAsyncResult ar = socket.BeginConnect(endpoint, null, null);
-            if (!ar.AsyncWaitHandle.WaitOne(timeoutMs))
+            // Blocking connect on a dedicated thread, joined with a deadline. No thread-pool callback is involved, so a busy
+            // pool cannot turn a good connection into a false "timed out"; refusals surface at once with their real error.
+            Exception failure = null;
+            var connector = new Thread(() =>
             {
-                socket.Close();
+                try { socket.Connect(endpoint); }
+                catch (Exception ex) { failure = ex; }
+            }) { IsBackground = true, Name = "ps4 connect" };
+            connector.Start();
+            if (!connector.Join(timeoutMs))
+            {
+                socket.Close(); // aborts the pending connect; the thread ends with an error nobody reads
                 throw new SocketException((int)SocketError.TimedOut);
             }
-            socket.EndConnect(ar); // throws if refused/unreachable
+            if (failure != null)
+            {
+                socket.Close();
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
+            }
         }
 
         /// <summary>
