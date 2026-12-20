@@ -10,6 +10,8 @@ Part of [Console Modding Arena](https://github.com/Console-Modding-Arena). Quest
 
 ## What it does
 
+- **Simple screen** (opens first): connect, load the game data, give any slot a pofo and/or moveset, inject. Backup taken automatically.
+
 - Peek, poke and dump game memory over ps4debug (port 744). All console work runs off the UI thread, one operation at a time.
 - WWE 2K19 panel: load/poke WrestlerInfo, Movesets, TeamInfo (plus the 3 universe copies) and unlimited money.
 - 9.00 keeps ASLR on, so the tool reads the game's real load address from its memory map and rebases tekken57's
@@ -26,10 +28,17 @@ Part of [Console Modding Arena](https://github.com/Console-Modding-Arena). Quest
    (9.00 is supported since v1.1.16), rename it to `ps4debug.bin` and put it in the `9.00` folder next to the exe.
    It is not included here. Tested build: v1.1.19, SHA-256 `8af40c2412768bb2cd64c46b9913ee2f7ff2f076c98f6a2f5c7c0534aee15b2e`.
    Note: the main [GoldHEN/GoldHEN](https://github.com/GoldHEN/GoldHEN/releases) download does not contain ps4debug.
-2. On the PS4 (9.00): load GoldHEN with BinLoader enabled.
-3. In the tool: enter the PS4 IP, **Send Payload**, then **Connect**.
-4. Start the game, go to the title screen, **Update Processes**, pick `eboot.bin`, **Select Process**. "Image base" fills in.
-5. Dump WrestlerInfo first and check it in a 2K19 save editor before poking anything.
+2. On the PS4 (9.00): load GoldHEN with BinLoader enabled. Start WWE 2K19 and go to the title screen (the match type menu).
+3. Open the tool. The simple screen walks you through it:
+   1. **Connect:** enter the PS4 IP and press **Send payload & connect**. It sends ps4debug only if it is not running yet.
+   2. **Select the game:** `eboot.bin` is picked for you. Press **Load game data**: it reads every superstar's wrestler info
+      (pofo) and moveset plus team info, and saves a backup in the `Backups` folder next to the exe.
+   3. **Pick a slot**, then **Choose pofo...** and **Choose moveset...** (or drop files on the list). Each turns green.
+      The file size tells which kind it is; full dumps ask which slot to take.
+   4. Press **INJECT**. When it says Success, **save in the game**: My WWE, edit any superstar, change Heel to Boo (or Cheer),
+      save all changes. Otherwise the game forgets the changes when you quit.
+4. Something wrong? **Restore backup...** writes a backup folder back into the game.
+5. **Advanced tools...** opens the full editor (peek/poke/dump, ELF loader, batch builder) on the same connection.
 
 Windows only (.NET Framework 4.8, included in Windows 10/11).
 
@@ -48,6 +57,23 @@ The tutorial was written for 5.05. On 9.00 the workflow is the same, with three 
 3. **Dumping:** with a WWE button's address in the Memory Dumper fields, Dump Memory suggests the tutorial's file names
    (`wrestler_info_dump.save`, `movesets_dump.save`, `teams_dump.save`).
 
+## Slot layout
+
+Wrestler info (pofo) slot, 484 bytes. Field editor shows the friendly form:
+
+| Offset | Field | Stored as |
+|--------|-------|-----------|
+| +0x00 | Character ID | u16 (Becky Lynch 611) |
+| +0x06 | Height | u16, cm x 20 (4304 = 215.2 cm) |
+| +0x08 | Name ID | u16, official = 3000 + character ID; mods often use custom IDs (22xxx) that may not show a name on PS4 |
+| +0x20 | Unlock | u8, 0 locked / 1 unlocked |
+| +0x24 | Gender | u8, 0 male / 1 female |
+| +0x28 | Weight | u16, lbs |
+| +0x2A | Weight class | u8, 1 Cruiserweight .. 4 Super Heavyweight |
+| +0x120.. | Attribute ratings | bytes, 40-90 in steps of 5 (not editable yet) |
+
+Moveset slot, 3464 bytes: entrance fields at +0x40..+0x64 (u32 each), victory animations at +0x380..+0x386 (u16 each).
+
 ## Build and test
 
 ```sh
@@ -62,7 +88,9 @@ behaviour (including its silent handling of bad addresses and its hang-up after 
 
 - That tekken57's addresses match update 1.04 (strong hint: the universe table spacing 0x1EA9C8 matches Pozzum's 1.04 sheet).
 - The name ps4debug gives the eboot mapping on 9.00 (the tool matches `eboot.bin` or `executable`).
-- Byte sizes of the pofo fields (height, unlock, gender, weight class); marked "size unverified" in the UI.
+- The "Victory Music" moveset field (+0x388) is still unclear; marked "size unverified" in the UI. All other field sizes
+  were confirmed against 135 real pofo and 132 moveset files (see "Slot layout").
+- Weight class names (Cruiserweight to Super Heavyweight) are inferred from the weights in each class.
 - Slot names come from Pozzum's PC sheet.
 
 ## Credits
@@ -80,4 +108,5 @@ The original commits from [skiffaw/PS4-Memory-Editor](https://github.com/skiffaw
   ([GoldHEN/ps4debug](https://github.com/GoldHEN/ps4debug), not bundled)
 - [GoldHEN](https://github.com/GoldHEN/GoldHEN) by SiSTRo and the GoldHEN team: the HEN and BinLoader this tool relies on
 - Pozzum, Tich, Caveman: WWE 2K19 memory tables (slot layout and names)
+- dfm85: pofo and moveset collection used to confirm the field layout (not included here)
 - jariq: HexBox control (`PS4MemoryEditor/lib`)

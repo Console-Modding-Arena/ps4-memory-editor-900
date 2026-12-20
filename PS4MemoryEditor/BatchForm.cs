@@ -13,7 +13,6 @@ namespace PS4_Elf_Loader {
     // All rules live in Core (SlotTable / SlotBatch / SlotField) and are unit tested there.
     public sealed class BatchForm : Form {
         private const int StaleMinutes = 30;
-        private const string VideoUrl = "https://www.youtube.com/watch?v=Pyz64HosuIc";
 
         private readonly Func<GameRegion, Task<byte[]>> dumpFromConsole;
         private readonly Func<GameRegion, byte[], bool, Task<List<string>>> injectIntoConsole;
@@ -84,7 +83,7 @@ namespace PS4_Elf_Loader {
             public override string ToString() => Text;
         }
 
-        private static string TableName(SlotTableSpec spec) => spec == P ? "Wrestler info" : "Moveset";
+        private static string TableName(SlotTableSpec spec) => UiHelpers.TableName(spec);
 
         // ================= layout =================
 
@@ -124,7 +123,7 @@ namespace PS4_Elf_Loader {
                 lblPofoBase));
             var dumpBoth = Btn("Dump both from PS4", "Read both tables from the game right now (game at the title screen). Recommended.", async (s, e) => await DumpBoth());
             var help = new LinkLabel { Text = "How to use: tekken57's video", AutoSize = true, Padding = new Padding(12, 7, 0, 0) };
-            help.LinkClicked += (s, e) => OpenUrl(VideoUrl);
+            help.LinkClicked += (s, e) => UiHelpers.OpenUrl(UiHelpers.VideoUrl);
             step1Rows.Controls.Add(Row(DockStyle.Top, dumpBoth, help));
             Regular(step1Rows);
             step1.Controls.Add(step1Rows);
@@ -153,7 +152,7 @@ namespace PS4_Elf_Loader {
                     BackgroundColor = SystemColors.Window
                 };
                 g.Columns.Add(new DataGridViewTextBoxColumn { Name = "Field", HeaderText = "Field", ReadOnly = true, FillWeight = 38 });
-                g.Columns.Add(new DataGridViewTextBoxColumn { Name = "Value", HeaderText = "Value (type 190 or 0xBE)", FillWeight = 22 });
+                g.Columns.Add(new DataGridViewTextBoxColumn { Name = "Value", HeaderText = "Value", FillWeight = 22 });
                 g.Columns.Add(new DataGridViewTextBoxColumn { Name = "Base", HeaderText = "Was", ReadOnly = true, FillWeight = 14 });
                 g.Columns.Add(new DataGridViewTextBoxColumn { Name = "Note", HeaderText = "Note", ReadOnly = true, FillWeight = 26 });
                 g.CellValidating += (s, e) => Grid_CellValidating(spec, e);
@@ -214,11 +213,6 @@ namespace PS4_Elf_Loader {
             c.DragEnter += (s, e) => e.Effect = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
             c.DragDrop += (s, e) => ImportFiles((string[])e.Data.GetData(DataFormats.FileDrop));
             foreach (Control child in c.Controls) EnableFileDrop(child);
-        }
-
-        private static void OpenUrl(string url) {
-            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
-            catch (Exception ex) { MessageBox.Show("Could not open the browser: " + ex.Message + "\n" + url); }
         }
 
         // ================= refresh =================
@@ -287,7 +281,7 @@ namespace PS4_Elf_Loader {
                     byte[] current = batch.CurrentSlot(spec, slot), original = batch.BaseSlot(spec, slot);
                     foreach (var f in Wwe2k19Fields.For(spec)) {
                         uint v = f.Read(current), was = f.Read(original);
-                        int i = g.Rows.Add(f.Name, v.ToString(), was.ToString(), f.SizeFromSpacing ? "" : "size unverified");
+                        int i = g.Rows.Add(f.Name, f.Display(v), f.Display(was), f.SizeConfirmed ? "" : "size unverified");
                         g.Rows[i].Tag = f;
                         if (v != was) g.Rows[i].DefaultCellStyle.Font = new Font(g.Font, FontStyle.Bold);
                     }
@@ -401,7 +395,7 @@ namespace PS4_Elf_Loader {
                     if (batch == null || !batch.HasBase(spec)) { report.Add($"{name}: load the {TableName(spec).ToLower()} table first (step 1)."); continue; }
                     int? from = null;
                     if (fullDump) {
-                        from = PromptSlot($"{name} is a full {TableName(spec).ToLower()} dump.\nTake which slot from it?", slot);
+                        from = UiHelpers.PromptSlot(this, $"{name} is a full {TableName(spec).ToLower()} dump.\nTake which slot from it?", slot);
                         if (!from.HasValue) { report.Add($"{name}: cancelled"); continue; }
                     }
                     var result = batch.Assign(spec, slot, SlotTable.ExtractSlot(spec, file, from), name + (from.HasValue ? $" slot {from}" : ""));
@@ -468,7 +462,7 @@ namespace PS4_Elf_Loader {
             var g = grids[spec];
             if (loadingGrid || g.Columns[e.ColumnIndex].Name != "Value") return;
             var f = (SlotField)g.Rows[e.RowIndex].Tag;
-            if (f.TryParse(e.FormattedValue?.ToString(), out _, out string error)) { g.Rows[e.RowIndex].ErrorText = ""; return; }
+            if (f.TryParseInput(e.FormattedValue?.ToString(), out _, out string error)) { g.Rows[e.RowIndex].ErrorText = ""; return; }
             g.Rows[e.RowIndex].ErrorText = error;
             e.Cancel = true;
         }
@@ -478,7 +472,7 @@ namespace PS4_Elf_Loader {
             if (loadingGrid || g.Columns[e.ColumnIndex].Name != "Value" || !SelectedSlot.HasValue || batch == null || !batch.HasBase(spec)) return;
             var f = (SlotField)g.Rows[e.RowIndex].Tag;
             int slot = SelectedSlot.Value;
-            if (!f.TryParse(g.Rows[e.RowIndex].Cells[e.ColumnIndex].Value?.ToString(), out uint v, out _)) return;
+            if (!f.TryParseInput(g.Rows[e.RowIndex].Cells[e.ColumnIndex].Value?.ToString(), out uint v, out _)) return;
             byte[] current = batch.CurrentSlot(spec, slot);
             if (f.Read(current) == v) return;
             var previous = batch.Entries.FirstOrDefault(x => x.Spec == spec && x.Slot == slot);
@@ -567,23 +561,6 @@ namespace PS4_Elf_Loader {
             }
             if (written.Count > 0)
                 MessageBox.Show(this, "Saved:\n" + string.Join("\n", written) + "\n\nOpen them in a 2K19 save editor, or load them in the main window and Poke.", "Files saved");
-        }
-
-        // ================= small dialog =================
-
-        private int? PromptSlot(string question, int suggested) {
-            using (var f = new Form { Text = "Pick source slot", FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent,
-                                      ClientSize = new Size(460, 150), MinimizeBox = false, MaximizeBox = false, AutoScaleMode = AutoScaleMode.Dpi })
-            using (var num = new NumericUpDown { Minimum = 0, Maximum = P.SlotCount - 1, Value = suggested, Location = new Point(12, 60), Width = 80 }) {
-                var q = new Label { Text = question, Location = new Point(12, 12), AutoSize = true };
-                var name = new Label { Location = new Point(100, 63), AutoSize = true, Text = Wwe2k19SlotNames.Get(suggested) };
-                num.ValueChanged += (s, e) => name.Text = Wwe2k19SlotNames.Get((int)num.Value);
-                var ok = new Button { Text = "OK", DialogResult = DialogResult.OK, Location = new Point(270, 108) };
-                var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Location = new Point(360, 108) };
-                f.Controls.AddRange(new Control[] { q, num, name, ok, cancel });
-                f.AcceptButton = ok; f.CancelButton = cancel;
-                return f.ShowDialog(this) == DialogResult.OK ? (int)num.Value : (int?)null;
-            }
         }
     }
 }

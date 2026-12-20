@@ -12,7 +12,7 @@ using Map = FakePs4Debug.Map;
 // Drives the real libdebug client + EditorService against FakePs4Debug.
 public class IntegrationTests : IDisposable
 {
-    const int Pid = 77;
+    const int Pid = TestGame.Pid;
     readonly FakePs4Debug fake = new FakePs4Debug();
     readonly ulong imageBase;
     PS4DBG dbg;
@@ -27,23 +27,7 @@ public class IntegrationTests : IDisposable
 
     ulong Abs(ulong noAslr) => MemoryMath.Rebase(noAslr, imageBase);
 
-    // eboot text + two adjacent data maps; the split at rel 0x3900000 cuts through the movesets table
-    Proc Game(string ebootName = "executable", params ulong[] leaveEmpty)
-    {
-        var p = new Proc("eboot.bin", Pid);
-        p.Maps.Add(new Map("libkernel.sprx", imageBase - 0x10000000, imageBase - 0xF000000, 5)); // lib mapped below eboot
-        p.Maps.Add(new Map(ebootName, imageBase, imageBase + 0x3000000, 5));
-        p.Maps.Add(new Map(ebootName, imageBase + 0x3000000, imageBase + 0x3900000));
-        p.Maps.Add(new Map(ebootName, imageBase + 0x3900000, imageBase + 0x4600000));
-        p.Maps.Add(new Map("anon:heap", imageBase + 0x10000000, imageBase + 0x10100000));
-        byte seed = 1;
-        foreach (var r in Wwe2k19.All)
-            foreach (var t in r.Targets(true))
-                if (!leaveEmpty.Contains(t)) p.Fill(Abs(t), r.Length, seed++);
-        fake.Processes.Add(new Proc("SceShellCore", 50));
-        fake.Processes.Add(p);
-        return p;
-    }
+    Proc Game(string ebootName = "executable", params ulong[] leaveEmpty) => TestGame.Add(fake, imageBase, ebootName, leaveEmpty);
 
     EditorService Connect(int timeoutMs = 3000)
     {
