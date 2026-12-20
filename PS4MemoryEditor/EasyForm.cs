@@ -115,6 +115,11 @@ namespace PS4_Elf_Loader {
             slots.Columns.Add("Wrestler info (pofo)", 220);
             slots.Columns.Add("Moveset", 220);
             slots.SelectedIndexChanged += (s, e) => UpdateStates();
+            // Draw the pofo/moveset cells ourselves so their green stays visible on the selected (highlighted) row.
+            slots.OwnerDraw = true;
+            slots.DrawColumnHeader += (s, e) => e.DrawDefault = true;
+            slots.DrawItem += (s, e) => { }; // all drawing happens per cell below
+            slots.DrawSubItem += DrawSlotCell;
             slots.DoubleClick += async (s, e) => await ChooseFile(P);
             search.TextChanged += (s, e) => FillSlots();
             btnPofo = Btn("Choose pofo...", "Pick the wrestler info (pofo) file for the selected slot", async (s, e) => await ChooseFile(P));
@@ -358,6 +363,16 @@ namespace PS4_Elf_Loader {
                 if (again != null) { again.Selected = true; again.EnsureVisible(); }
             }
             UpdateStates();
+        }
+
+        private void DrawSlotCell(object sender, DrawListViewSubItemEventArgs e) {
+            bool chosen = e.ColumnIndex >= 2 && e.SubItem.BackColor == PendingBack;
+            if (!chosen) { e.DrawDefault = true; return; }
+            using (var back = new SolidBrush(PendingBack)) e.Graphics.FillRectangle(back, e.Bounds);
+            if (e.Item.Selected) // keep the selection visible without hiding the green
+                using (var edge = new Pen(SystemColors.Highlight, 2)) e.Graphics.DrawRectangle(edge, e.Bounds.X + 1, e.Bounds.Y + 1, e.Bounds.Width - 2, e.Bounds.Height - 2);
+            TextRenderer.DrawText(e.Graphics, e.SubItem.Text, slots.Font, Rectangle.Inflate(e.Bounds, -4, 0), PendingFore,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
         }
 
         private void PaintCell(ListViewItem.ListViewSubItem cell, SlotTableSpec spec, int slot) {
