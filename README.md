@@ -22,8 +22,10 @@ Part of [Console Modding Arena](https://github.com/Console-Modding-Arena). Quest
 
 ## Usage
 
-1. Download `ps4debug.bin` from the [GoldHEN/ps4debug releases](https://github.com/GoldHEN/ps4debug/releases)
-   and put it in `9.00/ps4debug.bin` next to the exe (it is not included here).
+1. Download `ps4debug_v1.1.19.bin` from the [GoldHEN/ps4debug releases](https://github.com/GoldHEN/ps4debug/releases/tag/v1.1.19)
+   (9.00 is supported since v1.1.16), rename it to `ps4debug.bin` and put it in the `9.00` folder next to the exe.
+   It is not included here. Tested build: v1.1.19, SHA-256 `8af40c2412768bb2cd64c46b9913ee2f7ff2f076c98f6a2f5c7c0534aee15b2e`.
+   Note: the main [GoldHEN/GoldHEN](https://github.com/GoldHEN/GoldHEN/releases) download does not contain ps4debug.
 2. On the PS4 (9.00): load GoldHEN with BinLoader enabled.
 3. In the tool: enter the PS4 IP, **Send Payload**, then **Connect**.
 4. Start the game, go to the title screen, **Update Processes**, pick `eboot.bin`, **Select Process**. "Image base" fills in.
@@ -52,6 +54,10 @@ behaviour (including its silent handling of bad addresses and its hang-up after 
 
 - Skiffaw (Matrix): original PS4 Memory Editor & ELF Loader
 - tekken57: WWE 2K19 trainer and addresses
-- golden: ps4debug and libdebug (`PS4MemoryEditor/libdebug`, with fixes); Ctn and SiSTRo for 9.00+ updates (GoldHEN/ps4debug)
+- golden ([jogolden](https://github.com/jogolden)): libdebug, the client library in `PS4MemoryEditor/libdebug` (with fixes)
+- ps4debug payload: coded by golden, updated by [ctn123](https://github.com/ctn123) and [SiSTRo](https://github.com/SiSTR0)
+  of the GoldHEN team, special thanks to [Kameleon](https://github.com/kmeps4)
+  ([GoldHEN/ps4debug](https://github.com/GoldHEN/ps4debug), not bundled)
+- [GoldHEN](https://github.com/GoldHEN/GoldHEN) by SiSTRo and the GoldHEN team: the HEN and BinLoader this tool relies on
 - Pozzum, Tich, Caveman: WWE 2K19 memory tables (slot layout and names)
 - jariq: HexBox control (`PS4MemoryEditor/lib`)
