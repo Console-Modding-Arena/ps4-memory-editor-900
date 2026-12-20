@@ -51,7 +51,7 @@ namespace PS4_Elf_Loader {
             Text = "WWE 2k19 Slot Batch Builder";
             AutoScaleMode = AutoScaleMode.Dpi;
             AutoScaleDimensions = new SizeF(96f, 96f);
-            Size = new Size(1040, 760);
+            Size = new Size(1040, Math.Min(760, Screen.PrimaryScreen.WorkingArea.Height));
             MinimumSize = new Size(820, 600);
             StartPosition = FormStartPosition.CenterParent;
             BuildLayout();

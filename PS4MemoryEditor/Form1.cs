@@ -14,7 +14,6 @@ using PS4_Elf_Loader.Core;
 
 namespace PS4_Elf_Loader {
     public partial class Form1 : Form {
-        private const int BinLoaderPort = ConsoleSession.DefaultBinLoaderPort;
         private const int MaxPeekLength = 0x1000000;     // 16 MB in the hex view
         private const int MaxDumpLength = 0x10000000;    // 256 MB on disk
 
@@ -34,7 +33,13 @@ namespace PS4_Elf_Loader {
         // Shared with the simple screen: one connection, one selected game.
         private readonly ConsoleSession session;
 
-        public Form1() : this(new ConsoleSession()) { }
+        public Form1() : this(NewSession()) { }
+
+        private static ConsoleSession NewSession() {
+            var s = new ConsoleSession();
+            EnvOverrides.Apply(s, EnvOverrides.Process);
+            return s;
+        }
 
         public Form1(ConsoleSession session) {
             this.session = session;
@@ -152,14 +157,14 @@ namespace PS4_Elf_Loader {
             label1.Text = "Sending ps4debug...";
             try {
                 byte[] payload = File.ReadAllBytes(path);
-                await Task.Run(() => ConsoleSession.SendPayload(ip, BinLoaderPort, payload, PayloadConnectTimeoutMs));
+                await Task.Run(() => ConsoleSession.SendPayload(ip, session.BinLoaderPort, payload, PayloadConnectTimeoutMs));
                 if (IsDisposed) return;
                 label1.Text = "ps4debug Sent!";
             }
             catch(Exception ex) {
                 if (IsDisposed) return;
                 label1.Text = "Error";
-                MessageBox.Show($"Unable to send payload to port {BinLoaderPort}. Is GoldHEN BinLoader enabled?\n{ex.Message}");
+                MessageBox.Show($"Unable to send payload to port {session.BinLoaderPort}. Is GoldHEN BinLoader enabled?\n{ex.Message}");
             }
             finally {
                 if (!IsDisposed) button2.Enabled = true;
@@ -169,7 +174,7 @@ namespace PS4_Elf_Loader {
         private async void button1_Click(object sender, EventArgs e) {
             if (busy) { MessageBox.Show("Wait for the current PS4 operation to finish."); return; }
             PS4DBG dbg;
-            try { dbg = new PS4DBG(textBox1.Text); } // bad IP text fails here, instantly
+            try { dbg = new PS4DBG(textBox1.Text, session.DebugPort); } // bad IP text fails here, instantly
             catch (Exception ex) { MessageBox.Show(ex.Message, "Invalid IP"); return; }
 
             PS4 = null;

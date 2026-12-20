@@ -126,3 +126,53 @@ public class Wwe2k19Tests
         }
     }
 }
+
+public class EnvOverrideTests
+{
+    static System.Func<string, string> Env(params (string, string)[] kv) => k => kv.FirstOrDefault(p => p.Item1 == k).Item2;
+
+    [Theory]
+    [InlineData("744", true, 744)] [InlineData(" 50000 ", true, 50000)] [InlineData("1", true, 1)] [InlineData("65535", true, 65535)]
+    [InlineData("0", false, 0)] [InlineData("65536", false, 0)] [InlineData("-1", false, 0)] [InlineData("abc", false, 0)]
+    [InlineData("", false, 0)] [InlineData(null, false, 0)] [InlineData("80.5", false, 0)]
+    public void PortParsing(string text, bool ok, int port)
+    {
+        Assert.Equal(ok, EnvOverrides.TryPort(text, out int p));
+        if (ok) Assert.Equal(port, p);
+    }
+
+    [Fact]
+    public void NoVariablesKeepsRealPorts()
+    {
+        var s = new ConsoleSession();
+        EnvOverrides.Apply(s, Env());
+        Assert.Equal(744, s.DebugPort);
+        Assert.Equal(9090, s.BinLoaderPort);
+    }
+
+    [Fact]
+    public void VariablesOverridePorts()
+    {
+        var s = new ConsoleSession();
+        EnvOverrides.Apply(s, Env((EnvOverrides.DebugPortVar, "50001"), (EnvOverrides.BinLoaderPortVar, "50002")));
+        Assert.Equal(50001, s.DebugPort);
+        Assert.Equal(50002, s.BinLoaderPort);
+    }
+
+    [Fact]
+    public void BadValuesAreIgnored()
+    {
+        var s = new ConsoleSession();
+        EnvOverrides.Apply(s, Env((EnvOverrides.DebugPortVar, "zero"), (EnvOverrides.BinLoaderPortVar, "99999")));
+        Assert.Equal(744, s.DebugPort);
+        Assert.Equal(9090, s.BinLoaderPort);
+    }
+
+    [Fact]
+    public void BackupsRootOverride()
+    {
+        Assert.Equal("default", EnvOverrides.BackupsRoot("default", Env()));
+        Assert.Equal("default", EnvOverrides.BackupsRoot("default", Env((EnvOverrides.BackupsDirVar, "  "))));
+        Assert.Equal("/tmp/x", EnvOverrides.BackupsRoot("default", Env((EnvOverrides.BackupsDirVar, "/tmp/x"))));
+    }
+}

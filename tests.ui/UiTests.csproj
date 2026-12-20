@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- End-to-end UI tests: drive the real exe against the fake PS4. Windows only (UI Automation); compiles anywhere. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>disable</Nullable>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);CS8981;SYSLIB0011;CS0168;CS0219;CS0414;xUnit1031;CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../tests/FakePs4Debug.cs;../tests/FakeBinLoader.cs;../tests/TestGame.cs" />
+    <Compile Include="../PS4MemoryEditor/Core/*.cs" />
+    <Compile Include="../PS4MemoryEditor/libdebug/*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="FlaUI.UIA3" Version="5.0.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+</Project>

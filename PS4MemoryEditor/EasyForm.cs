@@ -50,12 +50,23 @@ namespace PS4_Elf_Loader {
             Size = new Size(900, 780);
             MinimumSize = new Size(760, 620);
             StartPosition = FormStartPosition.CenterScreen;
+            Height = Math.Min(780, Screen.PrimaryScreen.WorkingArea.Height); // small screens (and 1024x768 CI desktops)
             ipBox.Text = Properties.Settings.Default.PS4IP;
+            EnvOverrides.Apply(session, EnvOverrides.Process);
             BuildLayout();
+            NameControls();
             EnableFileDrop(slots);
             UpdateStates();
             FormClosing += OnClosing;
             FormClosed += (s, e) => { tips.Dispose(); try { session.Disconnect(); } catch (Exception) { } };
+        }
+
+        // Stable automation IDs for the end-to-end UI tests (UI Automation AutomationId = Control.Name).
+        private void NameControls() {
+            ipBox.Name = "ipBox"; btnConnect.Name = "btnConnect"; lblConnect.Name = "lblConnect";
+            games.Name = "games"; btnRefresh.Name = "btnRefresh"; btnLoad.Name = "btnLoad"; lblGame.Name = "lblGame";
+            search.Name = "search"; slots.Name = "slots"; btnPofo.Name = "btnPofo"; btnMoveset.Name = "btnMoveset"; btnClear.Name = "btnClear";
+            chkUniverse.Name = "chkUniverse"; btnInject.Name = "btnInject"; lblSummary.Name = "lblSummary"; lblStatus.Name = "lblStatus";
         }
 
         private static Label Status() => new Label { AutoSize = true, Padding = new Padding(8, 8, 0, 0) };
@@ -131,6 +142,7 @@ namespace PS4_Elf_Loader {
             var restore = Link("Restore backup...", async (s, e) => await RestoreClick());
             var video = Link("How to use (video)", (s, e) => UiHelpers.OpenUrl(UiHelpers.VideoUrl));
             var backups = Link("Open backups folder", (s, e) => OpenBackupsFolder());
+            advanced.Name = "lnkAdvanced"; restore.Name = "lnkRestore"; video.Name = "lnkVideo"; backups.Name = "lnkBackups";
             step4 = Step("4  Inject", DockStyle.Bottom, 118);
             step4.Controls.Add(Body(Row(chkUniverse, btnInject, lblSummary), Row(advanced, restore, backups, video)));
 
@@ -319,7 +331,8 @@ namespace PS4_Elf_Loader {
             FillSlots();
         }
 
-        private static string BackupsRoot() => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Backups");
+        private static string BackupsRoot() =>
+            EnvOverrides.BackupsRoot(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Backups"), EnvOverrides.Process);
 
         // ================= step 3: slots =================
 
