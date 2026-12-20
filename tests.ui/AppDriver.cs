@@ -263,7 +263,25 @@ public sealed class AppDriver : IDisposable
         Screenshot("FAILED");
         string open = "";
         try { open = string.Join(" || ", AppWindows().Select(d => SafeTitle(d) + (SafeClass(d) == "#32770" ? ": " + DialogText(d) : ""))); } catch { }
+        try { open += CrashDetails(); } catch { }
         throw new Xunit.Sdk.XunitException(message + (open.Length > 0 ? $"\nOpen dialogs: {open}" : ""));
+    }
+
+    // WinForms' "Unhandled exception" dialog: expand Details and return the stack trace.
+    string CrashDetails()
+    {
+        foreach (var w in AppWindows())
+        {
+            var details = w.FindFirstDescendant(cf => cf.ByName("Details").And(cf.ByControlType(ControlType.Button)));
+            if (details == null) continue;
+            Press(details);
+            System.Threading.Thread.Sleep(500);
+            var text = string.Join("\n", w.FindAllDescendants(cf => cf.ByControlType(ControlType.Edit).Or(cf.ByControlType(ControlType.Document)))
+                .Select(e => { try { return e.Patterns.Value.IsSupported ? e.Patterns.Value.Pattern.Value.Value : e.Name; } catch { return e.Name; } }));
+            Screenshot("crash-details");
+            return "\nCRASH DETAILS:\n" + text;
+        }
+        return "";
     }
 
     public void Dispose()

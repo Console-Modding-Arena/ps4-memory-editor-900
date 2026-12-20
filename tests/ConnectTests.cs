@@ -110,3 +110,56 @@ public class ConnectTests : IDisposable
             PS4DBG.ConnectWithTimeout(new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp), new IPEndPoint(IPAddress.Loopback, fake.Port), 0));
     }
 }
+
+[CollectionDefinition("Starved thread pool", DisableParallelization = true)]
+public class StarvedPoolCollection { }
+
+// The connect timeout must not depend on the .NET thread pool: when it is busy (many blocked threads), a
+// callback-based connect reports "timed out" even though the socket connected at once.
+[Collection("Starved thread pool")]
+public class ConnectUnderLoadTests
+{
+    [Fact]
+    public void ConnectSucceedsWhileThreadPoolIsSaturated()
+    {
+        var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        System.Threading.ThreadPool.GetMinThreads(out int minWorker, out int minIo);
+        var release = new System.Threading.ManualResetEventSlim();
+        try
+        {
+            System.Threading.ThreadPool.SetMinThreads(1, 1); // new pool threads now arrive slowly
+            for (int i = 0; i < Environment.ProcessorCount * 8; i++)
+                System.Threading.ThreadPool.QueueUserWorkItem(_ => release.Wait(4000));
+            System.Threading.Thread.Sleep(200);
+
+            using (var s = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp))
+            {
+                var sw = Stopwatch.StartNew();
+                PS4DBG.ConnectWithTimeout(s, new IPEndPoint(IPAddress.Loopback, port), 1000);
+                Assert.True(s.Connected);
+                Assert.True(sw.Elapsed < TimeSpan.FromMilliseconds(900), $"took {sw.Elapsed}");
+            }
+        }
+        finally
+        {
+            release.Set();
+            System.Threading.ThreadPool.SetMinThreads(minWorker, minIo);
+            listener.Stop();
+        }
+    }
+
+    [Fact]
+    public void RefusedStillFailsFastWhileThreadPoolIsSaturated()
+    {
+        var l = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0); l.Start();
+        int port = ((IPEndPoint)l.LocalEndpoint).Port; l.Stop();
+        using (var s = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp))
+        {
+            var sw = Stopwatch.StartNew();
+            Assert.ThrowsAny<SocketException>(() => PS4DBG.ConnectWithTimeout(s, new IPEndPoint(IPAddress.Loopback, port), 3000));
+            Assert.True(sw.Elapsed < TimeSpan.FromSeconds(1), $"took {sw.Elapsed}");
+        }
+    }
+}

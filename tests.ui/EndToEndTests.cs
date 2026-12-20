@@ -264,7 +264,7 @@ public class EndToEndTests : IDisposable
             ui.WaitFor(() => batch.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.ListItem))
                 .Any(i => (i.Name ?? "").StartsWith("030")), "slot 30 listed");
             var item = batch.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.ListItem)).First(i => (i.Name ?? "").StartsWith("030"));
-            item.Patterns.SelectionItem.Pattern.Select();
+            ui.Press(item); // mouse click, like a user
 
             string pofo = ModFile("batch.pofo", P.SlotSize, 11);
             ui.Press(ui.FindByName("Import file... (or drop files here)", batch));

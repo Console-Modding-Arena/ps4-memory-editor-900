@@ -397,13 +397,30 @@ namespace libdebug
         public static void ConnectWithTimeout(Socket socket, EndPoint endpoint, int timeoutMs)
         {
             if (timeoutMs <= 0) throw new ArgumentOutOfRangeException(nameof(timeoutMs), "Timeout must be positive.");
-            IAsyncResult ar = socket.BeginConnect(endpoint, null, null);
-            if (!ar.AsyncWaitHandle.WaitOne(timeoutMs))
+            // Non-blocking connect + Select: waits on the socket itself, not on a thread-pool callback, so a busy
+            // thread pool cannot turn a good connection into a false "timed out".
+            socket.Blocking = false;
+            try { socket.Connect(endpoint); }
+            catch (SocketException ex) when (ex.SocketErrorCode == SocketError.WouldBlock || ex.SocketErrorCode == SocketError.InProgress) { }
+            catch { socket.Close(); throw; }
+            if (!socket.Connected)
             {
-                socket.Close();
-                throw new SocketException((int)SocketError.TimedOut);
+                var writable = new System.Collections.Generic.List<Socket> { socket };
+                var failed = new System.Collections.Generic.List<Socket> { socket };
+                Socket.Select(null, writable, failed, timeoutMs * 1000); // failures show up in `failed` on Windows, in SO_ERROR elsewhere
+                int error = (int)socket.GetSocketOption(SocketOptionLevel.Socket, SocketOptionName.Error);
+                if (writable.Count == 0 && failed.Count == 0)
+                {
+                    socket.Close();
+                    throw new SocketException((int)SocketError.TimedOut);
+                }
+                if (failed.Count > 0 || error != 0)
+                {
+                    socket.Close();
+                    throw new SocketException(error != 0 ? error : (int)SocketError.ConnectionRefused);
+                }
             }
-            socket.EndConnect(ar); // throws if refused/unreachable
+            socket.Blocking = true;
         }
 
         /// <summary>
