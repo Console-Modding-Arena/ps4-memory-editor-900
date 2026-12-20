@@ -347,9 +347,21 @@ namespace PS4_Elf_Loader {
 
         private void btnBatch_Click(object sender, EventArgs e) {
             if (batchForm == null || batchForm.IsDisposed)
-                batchForm = new BatchForm(DumpForBatch, (region, bytes) => LoadRegionBytes(region, bytes));
+                batchForm = new BatchForm(DumpForBatch, InjectForBatch);
             batchForm.Show(this);
             batchForm.Activate();
+        }
+
+        // Batch builder "Inject into PS4": same checked write path as Poke. Null (with a message) when it could not run.
+        private async Task<List<string>> InjectForBatch(GameRegion region, byte[] data, bool universe) {
+            if (!TryGetProcess(out Process process) || !TryGetBase(out ulong imageBase)) return null;
+            bool uni = universe && region.UniverseAddresses.Length > 0;
+            List<string> report = null;
+            var ed = editor;
+            var progress = StatusProgress("Injecting " + region.Name, (long)data.Length * region.Targets(uni).Count());
+            await RunConsole("Injecting " + region.Name + "...", () => ed.PokeRegion(process.pid, region, imageBase, data, uni, progress),
+                r => { report = r; label1.Text = region.Name + " injected"; }, "Unable to inject " + region.Name);
+            return report;
         }
 
         // Fresh base for the batch builder straight from the console; null (with a message) when not possible.

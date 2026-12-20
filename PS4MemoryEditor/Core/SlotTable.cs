@@ -60,6 +60,22 @@ namespace PS4_Elf_Loader.Core
 
         public byte[] ToArray() => (byte[])data.Clone();
 
+        // Which table a file belongs to, from its size alone (single slot or full dump).
+        public static bool TryDetect(int length, out SlotTableSpec spec, out bool isFullDump)
+        {
+            foreach (var s in new[] { Wwe2k19.PofoSlots, Wwe2k19.MovesetSlots })
+            {
+                if (length == s.SlotSize) { spec = s; isFullDump = false; return true; }
+                if (length == s.Region.Length) { spec = s; isFullDump = true; return true; }
+            }
+            spec = null; isFullDump = false;
+            return false;
+        }
+
+        public static string AcceptedSizesText() =>
+            "484 bytes (one wrestler info slot), 3464 bytes (one moveset slot), " +
+            "0x30544 bytes (full wrestler info dump) or 0x159E48 bytes (full movesets dump)";
+
         // An import file is either one exported slot, or a full dump plus the slot number to take from it.
         public static byte[] ExtractSlot(SlotTableSpec spec, byte[] file, int? sourceSlot)
         {

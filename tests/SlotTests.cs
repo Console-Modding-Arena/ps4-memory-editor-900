@@ -484,3 +484,122 @@ public class AtomicFileTests : IDisposable
         Assert.Throws<ArgumentException>(() => FileUtil.WriteAtomic(Path.Combine(dir, "x"), null));
     }
 }
+
+public class BatchUiCoreTests
+{
+    static readonly SlotTableSpec P = Wwe2k19.PofoSlots, M = Wwe2k19.MovesetSlots;
+    static byte[] Table(SlotTableSpec s, byte seed) => SlotTableTests.Table(s, seed);
+    static byte[] Slot(SlotTableSpec s, byte fill) => SlotTableTests.Slot(s, fill);
+
+    [Theory]
+    [InlineData(484, "WrestlerInfo", false)]
+    [InlineData(3464, "Movesets", false)]
+    [InlineData(0x30544, "WrestlerInfo", true)]
+    [InlineData(0x159E48, "Movesets", true)]
+    public void DetectsTableFromFileSize(int length, string region, bool fullDump)
+    {
+        Assert.True(SlotTable.TryDetect(length, out var spec, out bool full));
+        Assert.Equal(region, spec.Region.Name);
+        Assert.Equal(fullDump, full);
+    }
+
+    [Theory]
+    [InlineData(0)] [InlineData(-1)] [InlineData(483)] [InlineData(485)] [InlineData(3465)]
+    [InlineData(0xABE0)] [InlineData(4)] [InlineData(0x30543)] [InlineData(0x159E49)] [InlineData(int.MaxValue)]
+    public void UnknownSizesAreNotDetected(int length)
+    {
+        Assert.False(SlotTable.TryDetect(length, out var spec, out _));
+        Assert.Null(spec);
+    }
+
+    [Fact]
+    public void AcceptedSizesTextListsAllFour()
+    {
+        var t = SlotTable.AcceptedSizesText();
+        foreach (var s in new[] { "484", "3464", "0x30544", "0x159E48" }) Assert.Contains(s, t);
+    }
+
+    [Fact]
+    public void BaseSlotIgnoresPending()
+    {
+        var pb = Table(P, 1);
+        var b = new SlotBatch(new SlotTable(P, pb), null);
+        b.Assign(P, 5, Slot(P, 9), "x");
+        Assert.Equal(pb.Skip(5 * 484).Take(484), b.BaseSlot(P, 5));
+        Assert.Equal(Slot(P, 9), b.CurrentSlot(P, 5));
+    }
+
+    [Fact]
+    public void CopyTakesCurrentContentIncludingPending()
+    {
+        var b = new SlotBatch(new SlotTable(P, Table(P, 1)), new SlotTable(M, Table(M, 2)));
+        b.Assign(M, 10, Slot(M, 0x55), "mod");
+        Assert.Equal(AssignResult.Added, b.Copy(M, 10, 20));
+        Assert.Equal(Slot(M, 0x55), b.CurrentSlot(M, 20));
+        Assert.Contains(b.Entries, e => e.Slot == 20 && e.Source == "copy of slot 10");
+        Assert.Equal(Slot(M, 0x55), b.CurrentSlot(M, 10)); // source untouched
+    }
+
+    [Fact]
+    public void CopyOntoItselfChangesNothing()
+    {
+        var b = new SlotBatch(new SlotTable(P, Table(P, 1)), null);
+        b.Assign(P, 3, Slot(P, 7), "mod");
+        Assert.Equal(AssignResult.NoChange, b.Copy(P, 3, 3));
+        Assert.Equal("mod", Assert.Single(b.Entries).Source); // pending entry kept as is
+    }
+
+    [Fact]
+    public void CopyIdenticalSlotsIsNoChange()
+    {
+        var pb = Table(P, 1);
+        // make slot 7 identical to slot 8 in the base
+        Array.Copy(pb, 8 * 484, pb, 7 * 484, 484);
+        var b = new SlotBatch(new SlotTable(P, pb), null);
+        Assert.Equal(AssignResult.NoChange, b.Copy(P, 8, 7));
+        Assert.Empty(b.Entries);
+    }
+
+    [Theory] [InlineData(-1, 0)] [InlineData(0, 409)] [InlineData(409, 0)]
+    public void CopyOutOfRange(int from, int to)
+    {
+        var b = new SlotBatch(new SlotTable(P, Table(P, 1)), null);
+        Assert.Throws<ArgumentOutOfRangeException>(() => b.Copy(P, from, to));
+        Assert.Empty(b.Entries);
+    }
+
+    [Fact]
+    public void CopyWithoutBaseRejected()
+    {
+        var b = new SlotBatch(new SlotTable(P, Table(P, 1)), null);
+        Assert.Throws<InvalidOperationException>(() => b.Copy(M, 0, 1));
+    }
+
+    [Fact]
+    public void ReplacingBaseWithInjectedTableClearsMatchingPending()
+    {
+        // after an inject, re-dumping returns exactly what was built: every pending change drops out
+        var b = new SlotBatch(new SlotTable(P, Table(P, 1)), null);
+        b.Assign(P, 1, Slot(P, 3), "a");
+        b.Assign(P, 2, Slot(P, 4), "b");
+        var injected = b.Build(P);
+        var fresh = new SlotBatch(new SlotTable(P, injected), null);
+        foreach (var e in b.Entries) Assert.Equal(AssignResult.NoChange, fresh.Assign(e.Spec, e.Slot, b.CurrentSlot(e.Spec, e.Slot), e.Source));
+        Assert.Empty(fresh.Entries);
+    }
+
+    [Fact]
+    public void ChangedSummaryCountsPerTable()
+    {
+        var b = new SlotBatch(new SlotTable(P, Table(P, 1)), new SlotTable(M, Table(M, 2)));
+        Assert.Equal("No changes yet", b.Summary());
+        b.Assign(P, 1, Slot(P, 3), "a");
+        b.Assign(P, 2, Slot(P, 4), "b");
+        b.Assign(M, 9, Slot(M, 4), "c");
+        Assert.Equal("2 wrestler info slots, 1 moveset slot changed", b.Summary());
+        b.Remove(P, 1);
+        Assert.Equal("1 wrestler info slot, 1 moveset slot changed", b.Summary());
+        b.Remove(P, 2);
+        Assert.Equal("1 moveset slot changed", b.Summary());
+    }
+}
