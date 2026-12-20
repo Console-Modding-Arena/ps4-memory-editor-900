@@ -397,30 +397,25 @@ namespace libdebug
         public static void ConnectWithTimeout(Socket socket, EndPoint endpoint, int timeoutMs)
         {
             if (timeoutMs <= 0) throw new ArgumentOutOfRangeException(nameof(timeoutMs), "Timeout must be positive.");
-            // Non-blocking connect + Select: waits on the socket itself, not on a thread-pool callback, so a busy
-            // thread pool cannot turn a good connection into a false "timed out".
-            socket.Blocking = false;
-            try { socket.Connect(endpoint); }
-            catch (SocketException ex) when (ex.SocketErrorCode == SocketError.WouldBlock || ex.SocketErrorCode == SocketError.InProgress) { }
-            catch { socket.Close(); throw; }
-            if (!socket.Connected)
+            // Blocking connect on a dedicated thread, joined with a deadline. No thread-pool callback is involved, so a busy
+            // pool cannot turn a good connection into a false "timed out"; refusals surface at once with their real error.
+            Exception failure = null;
+            var connector = new Thread(() =>
             {
-                var writable = new System.Collections.Generic.List<Socket> { socket };
-                var failed = new System.Collections.Generic.List<Socket> { socket };
-                Socket.Select(null, writable, failed, timeoutMs * 1000); // failures show up in `failed` on Windows, in SO_ERROR elsewhere
-                int error = (int)socket.GetSocketOption(SocketOptionLevel.Socket, SocketOptionName.Error);
-                if (writable.Count == 0 && failed.Count == 0)
-                {
-                    socket.Close();
-                    throw new SocketException((int)SocketError.TimedOut);
-                }
-                if (failed.Count > 0 || error != 0)
-                {
-                    socket.Close();
-                    throw new SocketException(error != 0 ? error : (int)SocketError.ConnectionRefused);
-                }
+                try { socket.Connect(endpoint); }
+                catch (Exception ex) { failure = ex; }
+            }) { IsBackground = true, Name = "ps4 connect" };
+            connector.Start();
+            if (!connector.Join(timeoutMs))
+            {
+                socket.Close(); // aborts the pending connect; the thread ends with an error nobody reads
+                throw new SocketException((int)SocketError.TimedOut);
             }
-            socket.Blocking = true;
+            if (failure != null)
+            {
+                socket.Close();
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
+            }
         }
 
         /// <summary>
