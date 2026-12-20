@@ -63,9 +63,9 @@ public sealed class FakePs4Debug : IDisposable
     long writeBytes;
     public int Port { get; }
 
-    public FakePs4Debug()
+    public FakePs4Debug(int port = 0)
     {
-        listener = new TcpListener(IPAddress.Loopback, 0);
+        listener = new TcpListener(IPAddress.Loopback, port);
         listener.Start();
         Port = ((IPEndPoint)listener.LocalEndpoint).Port;
         loop = Task.Run(AcceptLoop);

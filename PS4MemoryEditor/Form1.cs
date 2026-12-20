@@ -14,7 +14,7 @@ using PS4_Elf_Loader.Core;
 
 namespace PS4_Elf_Loader {
     public partial class Form1 : Form {
-        private const int BinLoaderPort = 9090;          // GoldHEN BinLoader
+        private const int BinLoaderPort = ConsoleSession.DefaultBinLoaderPort;
         private const int MaxPeekLength = 0x1000000;     // 16 MB in the hex view
         private const int MaxDumpLength = 0x10000000;    // 256 MB on disk
 
@@ -31,11 +31,36 @@ namespace PS4_Elf_Loader {
         private bool listenerOn = false;
         private static Socket ServerListener;
 
-        public Form1() {
+        // Shared with the simple screen: one connection, one selected game.
+        private readonly ConsoleSession session;
+
+        public Form1() : this(new ConsoleSession()) { }
+
+        public Form1(ConsoleSession session) {
+            this.session = session;
             InitializeComponent();
             textBox1.Text = Properties.Settings.Default.PS4IP;
             comboBox2.Text = Properties.Settings.Default.PS4Version;
             ShowBytes(new byte[0x1000]);
+            PickUpSession();
+        }
+
+        // Opened from the simple screen: continue with its connection and game instead of starting over.
+        private void PickUpSession() {
+            if (!session.IsConnected) return;
+            PS4 = session.Dbg;
+            editor = session.Editor;
+            label1.Text = "PS4 Connected";
+            if (session.LastProcessList != null) {
+                pList = session.LastProcessList;
+                foreach (Process p in pList.processes) comboBox1.Items.Add(p.name);
+            }
+            if (session.Game != null && session.ImageBase.HasValue) {
+                selectedProcess = session.Game.name;
+                comboBox1.SelectedItem = session.Game.name;
+                textBoxBase.Text = Hex(session.ImageBase.Value);
+                label1.Text = "Process Selected, base " + Hex(session.ImageBase.Value);
+            }
         }
 
         private void Form1_FormClosing(object sender, FormClosingEventArgs e) {
@@ -45,13 +70,6 @@ namespace PS4_Elf_Loader {
         }
 
         private const int PayloadConnectTimeoutMs = 5000;
-
-        private static void SendPayload(string IP, byte[] bytes, int port) {
-            using (Socket socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp)) {
-                PS4DBG.ConnectWithTimeout(socket, new IPEndPoint(PS4DBG.ParseIPv4(IP), port), PayloadConnectTimeoutMs);
-                socket.Send(bytes);
-            }
-        }
 
         // ---- shared helpers ----
 
@@ -134,7 +152,7 @@ namespace PS4_Elf_Loader {
             label1.Text = "Sending ps4debug...";
             try {
                 byte[] payload = File.ReadAllBytes(path);
-                await Task.Run(() => SendPayload(ip, payload, BinLoaderPort));
+                await Task.Run(() => ConsoleSession.SendPayload(ip, BinLoaderPort, payload, PayloadConnectTimeoutMs));
                 if (IsDisposed) return;
                 label1.Text = "ps4debug Sent!";
             }
@@ -154,7 +172,6 @@ namespace PS4_Elf_Loader {
             try { dbg = new PS4DBG(textBox1.Text); } // bad IP text fails here, instantly
             catch (Exception ex) { MessageBox.Show(ex.Message, "Invalid IP"); return; }
 
-            var oldEditor = editor;
             PS4 = null;
             editor = null;
             selectedProcess = null;
@@ -162,12 +179,13 @@ namespace PS4_Elf_Loader {
             textBoxBase.Text = "";
 
             await RunConsole("Connecting...", () => {
-                try { oldEditor?.Disconnect(); } catch (Exception) { }
+                session.Disconnect();
                 dbg.Connect();
                 return dbg;
             }, connected => {
-                PS4 = connected;
-                editor = new EditorService(connected);
+                session.Adopt(connected);
+                PS4 = session.Dbg;
+                editor = session.Editor;
                 label1.Text = "PS4 Connected";
             }, "Unable to connect to ps4debug on port 744. Was ps4debug.bin loaded?");
 
@@ -200,6 +218,7 @@ namespace PS4_Elf_Loader {
                 return (Base: b, Names: names);
             }, r => {
                 if (r.Base.HasValue) {
+                    session.SetGame(process, r.Base.Value);
                     textBoxBase.Text = Hex(r.Base.Value);
                     label1.Text = "Process Selected, base " + Hex(r.Base.Value);
                 }
