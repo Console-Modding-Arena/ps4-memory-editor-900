@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- .NET Framework 4.8 ships with Windows 10/11, so no runtime install is needed -->
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>PS4_Elf_Loader</RootNamespace>
+    <AssemblyName>PS4 Memory Editor 900</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Configuration" />
+    <Reference Include="Be.Windows.Forms.HexBox">
+      <HintPath>lib\Be.Windows.Forms.HexBox.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="9.00\ps4debug.bin" CopyToOutputDirectory="PreserveNewest" Condition="Exists('9.00\ps4debug.bin')" />
+  </ItemGroup>
+</Project>

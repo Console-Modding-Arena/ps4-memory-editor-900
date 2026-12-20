@@ -1,0 +1,54 @@
+# PS4 Memory Editor (9.00 port)
+
+Port of Skiffaw's PS4 Memory Editor, with tekken57's WWE 2K19 trainer panel, from jkpatch (4.55/5.05) to
+**firmware 9.00** using GoldHEN and [ps4debug](https://github.com/GoldHEN/ps4debug).
+
+Target game: WWE 2K19, CUSA12320, update 1.04.
+
+## What it does
+
+- Peek, poke and dump game memory over ps4debug (port 744). All console work runs off the UI thread, one operation at a time.
+- WWE 2K19 panel: load/poke WrestlerInfo, Movesets, TeamInfo (plus the 3 universe copies) and unlimited money.
+- 9.00 keeps ASLR on, so the tool reads the game's real load address from its memory map and rebases tekken57's
+  addresses (`runtime = base + (address - 0x400000)`).
+- Slot Batch Builder: pick any of the 409 superstar slots, import a pofo/moveset slot (single-slot file or a slot from
+  another dump), edit fields (height, gender, weight class, unlock, entrance, victory), and build one full
+  WrestlerInfo file and one Movesets file to inject.
+- Safety: exact sizes, target range must be mapped, large tables refused if the target memory is empty, per-target report.
+  ps4debug itself never rejects bad addresses (unmapped reads return zeros, unmapped writes are dropped), so these checks matter.
+
+## Usage
+
+1. Download `ps4debug.bin` from the [GoldHEN/ps4debug releases](https://github.com/GoldHEN/ps4debug/releases)
+   and put it in `9.00/ps4debug.bin` next to the exe (it is not included here).
+2. On the PS4 (9.00): load GoldHEN with BinLoader enabled.
+3. In the tool: enter the PS4 IP, **Send Payload**, then **Connect**.
+4. Start the game, go to the title screen, **Update Processes**, pick `eboot.bin`, **Select Process**. "Image base" fills in.
+5. Dump WrestlerInfo first and check it in a 2K19 save editor before poking anything.
+
+Windows only (.NET Framework 4.8, included in Windows 10/11).
+
+## Build and test
+
+```sh
+dotnet test tests/Tests.csproj          # 206 tests, runs on any OS
+dotnet build PS4MemoryEditor -c Release # Windows exe, builds on any OS
+```
+
+The tests drive the real client library against `tests/FakePs4Debug.cs`, a stand-in that mirrors ps4debug's server
+behaviour (including its silent handling of bad addresses and its hang-up after errors).
+
+## Not yet verified on hardware
+
+- That tekken57's addresses match update 1.04 (strong hint: the universe table spacing 0x1EA9C8 matches Pozzum's 1.04 sheet).
+- The name ps4debug gives the eboot mapping on 9.00 (the tool matches `eboot.bin` or `executable`).
+- Byte sizes of the pofo fields (height, unlock, gender, weight class); marked "size unverified" in the UI.
+- Slot names come from Pozzum's PC sheet.
+
+## Credits
+
+- Skiffaw (Matrix): original PS4 Memory Editor & ELF Loader
+- tekken57: WWE 2K19 trainer and addresses
+- golden: ps4debug and libdebug (`PS4MemoryEditor/libdebug`, with fixes); Ctn and SiSTRo for 9.00+ updates (GoldHEN/ps4debug)
+- Pozzum, Tich, Caveman: WWE 2K19 memory tables (slot layout and names)
+- jariq: HexBox control (`PS4MemoryEditor/lib`)

@@ -1,0 +1,15 @@
+bin/
+obj/
+dist/
+TestResults/
+.DS_Store
+*.user
+.vs/
+
+# per-project scratchpad
+*.todo
+todo.todo
+
+# third-party binaries: not ours to redistribute
+ps4_memory_editor_wwe_2k19/
+PS4MemoryEditor/9.00/*.bin
