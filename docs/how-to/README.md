@@ -14,7 +14,7 @@ Prefer video? Watch [tekken57's WWE 2K19 PS4 mods video](https://www.youtube.com
 - A **PS4 on firmware 9.00** with **GoldHEN** loaded and its **BinLoader** server enabled (port 9090)
 - **WWE 2K19** (CUSA12320) on **update 1.04**
 - A **Windows** PC on the same network as the PS4
-- The tool: download the zip from the [latest release](https://github.com/Console-Modding-Arena/ps4-memory-editor-900/releases/latest) and unzip it
+- The tool: download the zip from the newest release on the [releases page](https://github.com/Console-Modding-Arena/ps4-memory-editor-900/releases) and unzip it
 - **ps4debug.bin**: download `ps4debug_v1.1.19.bin` from [GoldHEN/ps4debug](https://github.com/GoldHEN/ps4debug/releases/tag/v1.1.19),
   rename it to `ps4debug.bin` and put it in the `9.00` folder next to the exe
 - Your mod files: a **pofo** (wrestler info, 484 bytes) and/or a **moveset** (3464 bytes) per superstar

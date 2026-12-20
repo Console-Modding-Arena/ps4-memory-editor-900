@@ -10,7 +10,7 @@ Target game: WWE 2K19, CUSA12320, update 1.04.
 ![The simple screen, ready to inject](docs/how-to/img/07-both-green.png)
 
 Part of [Console Modding Arena](https://github.com/Console-Modding-Arena). Questions, testing and mod showcases on
-[Discord](https://discord.gg/UhgCaxv9ZY). Download: [latest release](https://github.com/Console-Modding-Arena/ps4-memory-editor-900/releases/latest).
+[Discord](https://discord.gg/UhgCaxv9ZY). Download: [releases](https://github.com/Console-Modding-Arena/ps4-memory-editor-900/releases).
 
 ## What it does
 
