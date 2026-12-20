@@ -65,6 +65,28 @@ namespace PS4_Elf_Loader.Core
             return pending.TryGetValue((spec, slot), out var e) ? (byte[])e.Bytes.Clone() : baseTable.GetSlot(slot);
         }
 
+        public byte[] BaseSlot(SlotTableSpec spec, int slot) => Base(spec).GetSlot(slot);
+
+        // Copies the source slot's current content (pending edits included) into another slot.
+        public AssignResult Copy(SlotTableSpec spec, int fromSlot, int toSlot)
+        {
+            var bytes = CurrentSlot(spec, fromSlot); // checks base + range
+            spec.CheckSlot(toSlot);
+            if (fromSlot == toSlot) return AssignResult.NoChange;
+            return Assign(spec, toSlot, bytes, "copy of slot " + fromSlot);
+        }
+
+        public string Summary()
+        {
+            int p = pending.Keys.Count(k => k.Item1 == Wwe2k19.PofoSlots);
+            int m = pending.Keys.Count(k => k.Item1 == Wwe2k19.MovesetSlots);
+            if (p == 0 && m == 0) return "No changes yet";
+            var parts = new List<string>();
+            if (p > 0) parts.Add($"{p} wrestler info slot{(p == 1 ? "" : "s")}");
+            if (m > 0) parts.Add($"{m} moveset slot{(m == 1 ? "" : "s")}");
+            return string.Join(", ", parts) + " changed";
+        }
+
         public byte[] Build(SlotTableSpec spec)
         {
             var table = new SlotTable(spec, Base(spec).ToArray());
