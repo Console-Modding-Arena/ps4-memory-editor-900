@@ -29,10 +29,11 @@ public sealed class FakeWorld : IDisposable
 
     void Start(ulong[] leaveEmpty)
     {
-        var p = new FakePs4Debug(DebugPort);
-        if (withGame) TestGame.Add(p, ImageBase, "executable", leaveEmpty);
-        else p.Processes.Add(new FakePs4Debug.Proc("SceShellCore", 50));
-        ps4 = p;
+        ps4 = new FakePs4Debug(DebugPort, p =>
+        {
+            if (withGame) TestGame.Add(p, ImageBase, "executable", leaveEmpty);
+            else p.Processes.Add(new FakePs4Debug.Proc("SceShellCore", 50));
+        });
     }
 
     public byte[] Read(ulong noAslrAddress, int length) => Game.Read(MemoryMath.Rebase(noAslrAddress, ImageBase), length);

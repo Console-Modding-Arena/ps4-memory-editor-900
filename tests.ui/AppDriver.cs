@@ -161,29 +161,30 @@ public sealed class AppDriver : IDisposable
 
     public IEnumerable<Window> Dialogs() => AppWindows().Where(w => SafeClass(w) == "#32770").ToList();
 
-    // Main window plus every window it owns (dialogs, the advanced editor, the batch builder, their message boxes).
-    // Owned windows sit under their owner in the UI Automation tree, so this never scans the whole desktop.
+    // Every visible top-level window of the app process (main, dialogs, advanced editor, batch builder, message boxes),
+    // found with EnumWindows so other programs' windows are never queried through UI Automation.
     public List<Window> AppWindows()
     {
-        var result = new List<Window>();
-        var seen = new HashSet<IntPtr>();
-        var queue = new Queue<Window>();
-        queue.Enqueue(Main);
-        while (queue.Count > 0)
+        var handles = new List<IntPtr>();
+        uint pid = (uint)app.ProcessId;
+        EnumWindows((h, l) =>
         {
-            var w = queue.Dequeue();
-            IntPtr h;
-            try { h = w.Properties.NativeWindowHandle.ValueOrDefault; } catch { continue; }
-            if (!seen.Add(h)) continue;
-            result.Add(w);
-            IEnumerable<Window> children;
-            try { children = w.FindAllChildren(cf => cf.ByControlType(ControlType.Window)).Select(e => e.AsWindow()).ToList(); }
-            catch { children = Enumerable.Empty<Window>(); } // busy or closing window: try again next poll
-            foreach (var c in children) queue.Enqueue(c);
-            foreach (var m in SafeModal(w)) queue.Enqueue(m);
+            GetWindowThreadProcessId(h, out uint owner);
+            if (owner == pid && IsWindowVisible(h)) handles.Add(h);
+            return true;
+        }, IntPtr.Zero);
+        var result = new List<Window>();
+        foreach (var h in handles)
+        {
+            try { result.Add(automation.FromHandle(h).AsWindow()); } catch { /* closing */ }
         }
         return result;
     }
+
+    delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool EnumWindows(EnumWindowsProc callback, IntPtr lParam);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hWnd);
 
     static string SafeClass(Window w) { try { return w.ClassName; } catch { return null; } }
     static string SafeTitle(Window w) { try { return w.Title; } catch { return null; } }

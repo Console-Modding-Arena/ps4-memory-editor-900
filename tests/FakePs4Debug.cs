@@ -63,8 +63,10 @@ public sealed class FakePs4Debug : IDisposable
     long writeBytes;
     public int Port { get; }
 
-    public FakePs4Debug(int port = 0)
+    // setup runs before the port opens, so a client can never see a half-built console
+    public FakePs4Debug(int port = 0, Action<FakePs4Debug> setup = null)
     {
+        setup?.Invoke(this);
         listener = new TcpListener(IPAddress.Loopback, port);
         listener.Start();
         Port = ((IPEndPoint)listener.LocalEndpoint).Port;
