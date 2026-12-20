@@ -97,18 +97,21 @@ public sealed class AppDriver : IDisposable
 
     // ---------------- acting ----------------
 
-    // Invoke can block until a modal dialog the click opens is closed, so it runs on a worker and is not awaited fully.
+    // Click like a user. UI Automation's Invoke would run the click inside the automation call, and a modal dialog
+    // opened by that click keeps the call open, blocking every later automation request. So: native BM_CLICK for
+    // buttons (posted, returns at once), a real mouse click for anything else (links, rows).
     public void Press(AutomationElement element)
     {
-        var t = Task.Run(() =>
-        {
-            if (element.Patterns.Invoke.IsSupported) element.Patterns.Invoke.Pattern.Invoke();
-            else if (element.Patterns.LegacyIAccessible.IsSupported) element.Patterns.LegacyIAccessible.Pattern.DoDefaultAction();
-            else element.Click();
-        });
-        t.Wait(TimeSpan.FromSeconds(2));
-        if (t.IsFaulted) throw t.Exception.InnerException;
+        IntPtr h = IntPtr.Zero;
+        try { h = element.Properties.NativeWindowHandle.ValueOrDefault; } catch { }
+        if (h != IntPtr.Zero && element.ControlType == ControlType.Button)
+            PostMessage(h, BM_CLICK, IntPtr.Zero, IntPtr.Zero);
+        else
+            element.Click(moveMouse: true);
     }
+
+    const uint BM_CLICK = 0x00F5;
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 
     public void Press(string automationId) { WaitEnabled(automationId); Press(Find(automationId)); }
 
