@@ -84,6 +84,16 @@ dotnet build PS4MemoryEditor -c Release # Windows exe, builds on any OS
 The tests drive the real client library against `tests/FakePs4Debug.cs`, a stand-in that mirrors ps4debug's server
 behaviour (including its silent handling of bad addresses and its hang-up after errors).
 
+End-to-end UI tests (`tests.ui`, Windows only, run in CI on `windows-latest`): FlaUI drives the real exe against a fake
+PS4: a fake GoldHEN BinLoader that starts a fake ps4debug with a fake WWE 2K19 when the payload arrives. Scenarios cover
+connect (with and without the payload), load + backup, choosing pofo/moveset and injecting (memory checked byte for byte,
+universes included), wrong file types, restore backup, the advanced editor and the batch builder. Every step is
+screenshotted; download the `ui-screenshots` artifact from a CI run to see the app without Windows.
+
+```sh
+dotnet build PS4MemoryEditor -c Release && dotnet test tests.ui   # on Windows
+```
+
 ## Not yet verified on hardware
 
 - That tekken57's addresses match update 1.04 (strong hint: the universe table spacing 0x1EA9C8 matches Pozzum's 1.04 sheet).
