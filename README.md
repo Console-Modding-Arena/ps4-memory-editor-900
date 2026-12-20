@@ -57,6 +57,23 @@ The tutorial was written for 5.05. On 9.00 the workflow is the same, with three 
 3. **Dumping:** with a WWE button's address in the Memory Dumper fields, Dump Memory suggests the tutorial's file names
    (`wrestler_info_dump.save`, `movesets_dump.save`, `teams_dump.save`).
 
+## Slot layout
+
+Wrestler info (pofo) slot, 484 bytes. Field editor shows the friendly form:
+
+| Offset | Field | Stored as |
+|--------|-------|-----------|
+| +0x00 | Character ID | u16 (Becky Lynch 611) |
+| +0x06 | Height | u16, cm x 20 (4304 = 215.2 cm) |
+| +0x08 | Name ID | u16, official = 3000 + character ID; mods often use custom IDs (22xxx) that may not show a name on PS4 |
+| +0x20 | Unlock | u8, 0 locked / 1 unlocked |
+| +0x24 | Gender | u8, 0 male / 1 female |
+| +0x28 | Weight | u16, lbs |
+| +0x2A | Weight class | u8, 1 Cruiserweight .. 4 Super Heavyweight |
+| +0x120.. | Attribute ratings | bytes, 40-90 in steps of 5 (not editable yet) |
+
+Moveset slot, 3464 bytes: entrance fields at +0x40..+0x64 (u32 each), victory animations at +0x380..+0x386 (u16 each).
+
 ## Build and test
 
 ```sh
@@ -71,7 +88,9 @@ behaviour (including its silent handling of bad addresses and its hang-up after 
 
 - That tekken57's addresses match update 1.04 (strong hint: the universe table spacing 0x1EA9C8 matches Pozzum's 1.04 sheet).
 - The name ps4debug gives the eboot mapping on 9.00 (the tool matches `eboot.bin` or `executable`).
-- Byte sizes of the pofo fields (height, unlock, gender, weight class); marked "size unverified" in the UI.
+- The "Victory Music" moveset field (+0x388) is still unclear; marked "size unverified" in the UI. All other field sizes
+  were confirmed against 135 real pofo and 132 moveset files (see "Slot layout").
+- Weight class names (Cruiserweight to Super Heavyweight) are inferred from the weights in each class.
 - Slot names come from Pozzum's PC sheet.
 
 ## Credits
@@ -89,4 +108,5 @@ The original commits from [skiffaw/PS4-Memory-Editor](https://github.com/skiffaw
   ([GoldHEN/ps4debug](https://github.com/GoldHEN/ps4debug), not bundled)
 - [GoldHEN](https://github.com/GoldHEN/GoldHEN) by SiSTRo and the GoldHEN team: the HEN and BinLoader this tool relies on
 - Pozzum, Tich, Caveman: WWE 2K19 memory tables (slot layout and names)
+- dfm85: pofo and moveset collection used to confirm the field layout (not included here)
 - jariq: HexBox control (`PS4MemoryEditor/lib`)

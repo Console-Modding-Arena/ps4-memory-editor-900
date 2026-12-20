@@ -152,7 +152,7 @@ namespace PS4_Elf_Loader {
                     BackgroundColor = SystemColors.Window
                 };
                 g.Columns.Add(new DataGridViewTextBoxColumn { Name = "Field", HeaderText = "Field", ReadOnly = true, FillWeight = 38 });
-                g.Columns.Add(new DataGridViewTextBoxColumn { Name = "Value", HeaderText = "Value (type 190 or 0xBE)", FillWeight = 22 });
+                g.Columns.Add(new DataGridViewTextBoxColumn { Name = "Value", HeaderText = "Value", FillWeight = 22 });
                 g.Columns.Add(new DataGridViewTextBoxColumn { Name = "Base", HeaderText = "Was", ReadOnly = true, FillWeight = 14 });
                 g.Columns.Add(new DataGridViewTextBoxColumn { Name = "Note", HeaderText = "Note", ReadOnly = true, FillWeight = 26 });
                 g.CellValidating += (s, e) => Grid_CellValidating(spec, e);
@@ -281,7 +281,7 @@ namespace PS4_Elf_Loader {
                     byte[] current = batch.CurrentSlot(spec, slot), original = batch.BaseSlot(spec, slot);
                     foreach (var f in Wwe2k19Fields.For(spec)) {
                         uint v = f.Read(current), was = f.Read(original);
-                        int i = g.Rows.Add(f.Name, v.ToString(), was.ToString(), f.SizeFromSpacing ? "" : "size unverified");
+                        int i = g.Rows.Add(f.Name, f.Display(v), f.Display(was), f.SizeConfirmed ? "" : "size unverified");
                         g.Rows[i].Tag = f;
                         if (v != was) g.Rows[i].DefaultCellStyle.Font = new Font(g.Font, FontStyle.Bold);
                     }
@@ -462,7 +462,7 @@ namespace PS4_Elf_Loader {
             var g = grids[spec];
             if (loadingGrid || g.Columns[e.ColumnIndex].Name != "Value") return;
             var f = (SlotField)g.Rows[e.RowIndex].Tag;
-            if (f.TryParse(e.FormattedValue?.ToString(), out _, out string error)) { g.Rows[e.RowIndex].ErrorText = ""; return; }
+            if (f.TryParseInput(e.FormattedValue?.ToString(), out _, out string error)) { g.Rows[e.RowIndex].ErrorText = ""; return; }
             g.Rows[e.RowIndex].ErrorText = error;
             e.Cancel = true;
         }
@@ -472,7 +472,7 @@ namespace PS4_Elf_Loader {
             if (loadingGrid || g.Columns[e.ColumnIndex].Name != "Value" || !SelectedSlot.HasValue || batch == null || !batch.HasBase(spec)) return;
             var f = (SlotField)g.Rows[e.RowIndex].Tag;
             int slot = SelectedSlot.Value;
-            if (!f.TryParse(g.Rows[e.RowIndex].Cells[e.ColumnIndex].Value?.ToString(), out uint v, out _)) return;
+            if (!f.TryParseInput(g.Rows[e.RowIndex].Cells[e.ColumnIndex].Value?.ToString(), out uint v, out _)) return;
             byte[] current = batch.CurrentSlot(spec, slot);
             if (f.Read(current) == v) return;
             var previous = batch.Entries.FirstOrDefault(x => x.Spec == spec && x.Slot == slot);

@@ -310,7 +310,8 @@ public class SlotFieldTests
     [Fact]
     public void FieldsMatchPozzumSheetOffsets()
     {
-        Assert.Equal(new[] { 0x06, 0x20, 0x24, 0x2A }, Wwe2k19Fields.Pofo.Select(f => f.Offset).OrderBy(o => o));
+        // sheet offsets (height, unlock, gender, weight class) plus ones confirmed from real pofo files (IDs, weight)
+        Assert.Equal(new[] { 0x00, 0x06, 0x08, 0x20, 0x24, 0x28, 0x2A }, Wwe2k19Fields.Pofo.Select(f => f.Offset).OrderBy(o => o));
         var m = Wwe2k19Fields.Moveset.Select(f => f.Offset).ToArray();
         Assert.Equal(Enumerable.Range(0, 10).Select(i => 0x40 + 4 * i).Concat(new[] { 0x380, 0x382, 0x384, 0x386, 0x388 }), m);
     }
@@ -329,11 +330,25 @@ public class SlotFieldTests
     }
 
     [Fact]
-    public void SpacingDerivedVersusGuessedIsFlagged()
+    public void ConfirmedSizesAreFlagged()
     {
-        Assert.All(Wwe2k19Fields.Pofo, f => Assert.False(f.SizeFromSpacing));
-        Assert.All(Wwe2k19Fields.Moveset.Where(f => f.Offset < 0x380 || f.Offset < 0x388), f => Assert.True(f.SizeFromSpacing));
-        Assert.False(Wwe2k19Fields.Moveset.Single(f => f.Offset == 0x388).SizeFromSpacing);
+        // confirmed against 135 real pofo / 132 moveset files: every field except victory music
+        Assert.All(Wwe2k19Fields.Pofo, f => Assert.True(f.SizeConfirmed, f.Name));
+        Assert.All(Wwe2k19Fields.Moveset.Where(f => f.Offset != 0x388), f => Assert.True(f.SizeConfirmed, f.Name));
+        Assert.False(Wwe2k19Fields.Moveset.Single(f => f.Offset == 0x388).SizeConfirmed);
+    }
+
+    [Fact]
+    public void ConfirmedPofoSizes()
+    {
+        int Size(string n) => Wwe2k19Fields.Pofo.Single(f => f.Name == n).Size;
+        Assert.Equal(2, Size("Height"));
+        Assert.Equal(1, Size("Unlock"));
+        Assert.Equal(1, Size("Gender"));
+        Assert.Equal(1, Size("Weight Class"));
+        Assert.Equal(2, Size("Weight (lbs)"));
+        Assert.Equal(2, Size("Character ID"));
+        Assert.Equal(2, Size("Name ID"));
     }
 
     [Fact]
@@ -601,5 +616,75 @@ public class BatchUiCoreTests
         Assert.Equal("1 wrestler info slot, 1 moveset slot changed", b.Summary());
         b.Remove(P, 2);
         Assert.Equal("1 moveset slot changed", b.Summary());
+    }
+}
+
+
+public class FieldDisplayTests
+{
+    static SlotField F(string name) => Wwe2k19Fields.Pofo.Single(f => f.Name == name);
+
+    [Theory]
+    [InlineData(4304u, "215.2 cm")] [InlineData(3510u, "175.5 cm")] [InlineData(0u, "0 cm")] [InlineData(3661u, "183.05 cm")]
+    public void HeightShowsCentimetres(uint raw, string shown) => Assert.Equal(shown, F("Height").Display(raw));
+
+    [Theory]
+    [InlineData("215.2", 4304u)] [InlineData("183", 3660u)] [InlineData(" 183 cm ", 3660u)] [InlineData("183,5", 3670u)]
+    [InlineData("175.5 CM", 3510u)] [InlineData("183.04", 3661u)] [InlineData("0", 0u)]
+    public void HeightTypedInCentimetres(string text, uint raw)
+    {
+        Assert.True(F("Height").TryParseInput(text, out uint v, out string err), err);
+        Assert.Equal(raw, v);
+    }
+
+    [Theory]
+    [InlineData("-1")] [InlineData("abc")] [InlineData("")] [InlineData(null)] [InlineData("3277")] [InlineData("1e3")] [InlineData("NaN")]
+    public void HeightRejectsBadInput(string text) =>
+        Assert.False(F("Height").TryParseInput(text, out _, out string err) || string.IsNullOrEmpty(err));
+
+    [Theory]
+    [InlineData("Gender", 0u, "Male")] [InlineData("Gender", 1u, "Female")] [InlineData("Gender", 2u, "2 (unknown)")]
+    [InlineData("Unlock", 0u, "Locked")] [InlineData("Unlock", 1u, "Unlocked")]
+    [InlineData("Weight Class", 1u, "Cruiserweight")] [InlineData("Weight Class", 4u, "Super Heavyweight")] [InlineData("Weight Class", 5u, "5 (unknown)")]
+    [InlineData("Weight (lbs)", 482u, "482 lbs")] [InlineData("Character ID", 611u, "611")]
+    public void LabelsAndUnits(string field, uint raw, string shown) => Assert.Equal(shown, F(field).Display(raw));
+
+    [Theory]
+    [InlineData("Gender", "female", 1u)] [InlineData("Gender", " Male ", 0u)] [InlineData("Gender", "1", 1u)] [InlineData("Gender", "2", 2u)]
+    [InlineData("Weight Class", "heavyweight", 3u)] [InlineData("Weight Class", "Light Heavyweight", 2u)] [InlineData("Weight Class", "4", 4u)]
+    [InlineData("Unlock", "unlocked", 1u)] [InlineData("Weight (lbs)", "482", 482u)] [InlineData("Weight (lbs)", "482 lbs", 482u)]
+    [InlineData("Name ID", "0xE1B", 0xE1Bu)]
+    public void LabelsAndUnitsCanBeTyped(string field, string text, uint raw)
+    {
+        Assert.True(F(field).TryParseInput(text, out uint v, out string err), err);
+        Assert.Equal(raw, v);
+    }
+
+    [Theory]
+    [InlineData("Gender", "robot")] [InlineData("Gender", "256")] [InlineData("Weight Class", "giant")] [InlineData("Weight (lbs)", "70000")]
+    [InlineData("Weight (lbs)", "-5")]
+    public void BadLabelsOrRangesRejected(string field, string text) =>
+        Assert.False(F(field).TryParseInput(text, out _, out _));
+
+    [Fact]
+    public void EveryDisplayedValueParsesBackToTheSameRaw()
+    {
+        foreach (var f in Wwe2k19Fields.Pofo.Concat(Wwe2k19Fields.Moveset))
+            foreach (uint raw in new uint[] { 0, 1, 2, 3, 4, 5, 135, 482, 3510, 4304, 0xFFFF })
+            {
+                if (raw > f.Max) continue;
+                string shown = f.Display(raw);
+                Assert.True(f.TryParseInput(shown, out uint back, out string err), $"{f.Name} '{shown}': {err}");
+                Assert.Equal(raw, back);
+            }
+    }
+
+    [Fact]
+    public void PlainFieldsDisplayTheNumber()
+    {
+        var m = Wwe2k19Fields.Moveset[0];
+        Assert.Equal("3343", m.Display(3343));
+        Assert.True(m.TryParseInput("0xD0F", out uint v, out _));
+        Assert.Equal(0xD0Fu, v);
     }
 }
