@@ -33,6 +33,21 @@ Part of [Console Modding Arena](https://github.com/Console-Modding-Arena). Quest
 
 Windows only (.NET Framework 4.8, included in Windows 10/11).
 
+## Video and original tutorial (tekken57)
+
+- Video: [WWE 2k19 PS4 mods](https://www.youtube.com/watch?v=Pyz64HosuIc) by [tekken 57](https://www.youtube.com/@tekken5789), recorded on PS4
+- Written tutorial: [WWE 2K19 PS4 Mod Ports and Modding Tutorial](https://www.psxhax.com/threads/wwe-2k19-ps4-mod-ports-and-modding-tutorial-by-tekken57.8221/)
+  (dumping wrestler info and movesets, editing them with Steam save editors, universe saves, unlimited money)
+
+The tutorial was written for 5.05. On 9.00 the workflow is the same, with three differences:
+
+1. **Payload:** Send Payload sends `ps4debug.bin` to GoldHEN's BinLoader instead of jkpatch (no firmware dropdown choice beyond 9.00).
+2. **Addresses:** the tutorial's addresses (for example `0x3DCCCA0`) assume 5.05 with ASLR off. On 9.00 the game loads somewhere else,
+   so **don't type them in by hand**. Use the WWE buttons (Load WrestlerInfo, Load Movesets, Load TeamInfo, Unlimited Money): they fill
+   in the rebased address for you.
+3. **Dumping:** with a WWE button's address in the Memory Dumper fields, Dump Memory suggests the tutorial's file names
+   (`wrestler_info_dump.save`, `movesets_dump.save`, `teams_dump.save`).
+
 ## Build and test
 
 ```sh
@@ -52,8 +67,13 @@ behaviour (including its silent handling of bad addresses and its hang-up after 
 
 ## Credits
 
+The original commits from [skiffaw/PS4-Memory-Editor](https://github.com/skiffaw/PS4-Memory-Editor) and the libdebug part of
+[jogolden/ps4debug](https://github.com/jogolden/ps4debug) are part of this repo's history, so their authors show up in `git log`,
+`git blame` and the contributors list.
+
 - Skiffaw (Matrix): original PS4 Memory Editor & ELF Loader
-- tekken57: WWE 2K19 trainer and addresses
+- tekken57: WWE 2K19 trainer, addresses, [video](https://www.youtube.com/watch?v=Pyz64HosuIc) and
+  [tutorial](https://www.psxhax.com/threads/wwe-2k19-ps4-mod-ports-and-modding-tutorial-by-tekken57.8221/)
 - golden ([jogolden](https://github.com/jogolden)): libdebug, the client library in `PS4MemoryEditor/libdebug` (with fixes)
 - ps4debug payload: coded by golden, updated by [ctn123](https://github.com/ctn123) and [SiSTRo](https://github.com/SiSTR0)
   of the GoldHEN team, special thanks to [Kameleon](https://github.com/kmeps4)
