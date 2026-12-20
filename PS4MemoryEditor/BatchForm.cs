@@ -13,7 +13,6 @@ namespace PS4_Elf_Loader {
     // All rules live in Core (SlotTable / SlotBatch / SlotField) and are unit tested there.
     public sealed class BatchForm : Form {
         private const int StaleMinutes = 30;
-        private const string VideoUrl = "https://www.youtube.com/watch?v=Pyz64HosuIc";
 
         private readonly Func<GameRegion, Task<byte[]>> dumpFromConsole;
         private readonly Func<GameRegion, byte[], bool, Task<List<string>>> injectIntoConsole;
@@ -84,7 +83,7 @@ namespace PS4_Elf_Loader {
             public override string ToString() => Text;
         }
 
-        private static string TableName(SlotTableSpec spec) => spec == P ? "Wrestler info" : "Moveset";
+        private static string TableName(SlotTableSpec spec) => UiHelpers.TableName(spec);
 
         // ================= layout =================
 
@@ -124,7 +123,7 @@ namespace PS4_Elf_Loader {
                 lblPofoBase));
             var dumpBoth = Btn("Dump both from PS4", "Read both tables from the game right now (game at the title screen). Recommended.", async (s, e) => await DumpBoth());
             var help = new LinkLabel { Text = "How to use: tekken57's video", AutoSize = true, Padding = new Padding(12, 7, 0, 0) };
-            help.LinkClicked += (s, e) => OpenUrl(VideoUrl);
+            help.LinkClicked += (s, e) => UiHelpers.OpenUrl(UiHelpers.VideoUrl);
             step1Rows.Controls.Add(Row(DockStyle.Top, dumpBoth, help));
             Regular(step1Rows);
             step1.Controls.Add(step1Rows);
@@ -214,11 +213,6 @@ namespace PS4_Elf_Loader {
             c.DragEnter += (s, e) => e.Effect = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
             c.DragDrop += (s, e) => ImportFiles((string[])e.Data.GetData(DataFormats.FileDrop));
             foreach (Control child in c.Controls) EnableFileDrop(child);
-        }
-
-        private static void OpenUrl(string url) {
-            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
-            catch (Exception ex) { MessageBox.Show("Could not open the browser: " + ex.Message + "\n" + url); }
         }
 
         // ================= refresh =================
@@ -401,7 +395,7 @@ namespace PS4_Elf_Loader {
                     if (batch == null || !batch.HasBase(spec)) { report.Add($"{name}: load the {TableName(spec).ToLower()} table first (step 1)."); continue; }
                     int? from = null;
                     if (fullDump) {
-                        from = PromptSlot($"{name} is a full {TableName(spec).ToLower()} dump.\nTake which slot from it?", slot);
+                        from = UiHelpers.PromptSlot(this, $"{name} is a full {TableName(spec).ToLower()} dump.\nTake which slot from it?", slot);
                         if (!from.HasValue) { report.Add($"{name}: cancelled"); continue; }
                     }
                     var result = batch.Assign(spec, slot, SlotTable.ExtractSlot(spec, file, from), name + (from.HasValue ? $" slot {from}" : ""));
@@ -567,23 +561,6 @@ namespace PS4_Elf_Loader {
             }
             if (written.Count > 0)
                 MessageBox.Show(this, "Saved:\n" + string.Join("\n", written) + "\n\nOpen them in a 2K19 save editor, or load them in the main window and Poke.", "Files saved");
-        }
-
-        // ================= small dialog =================
-
-        private int? PromptSlot(string question, int suggested) {
-            using (var f = new Form { Text = "Pick source slot", FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent,
-                                      ClientSize = new Size(460, 150), MinimizeBox = false, MaximizeBox = false, AutoScaleMode = AutoScaleMode.Dpi })
-            using (var num = new NumericUpDown { Minimum = 0, Maximum = P.SlotCount - 1, Value = suggested, Location = new Point(12, 60), Width = 80 }) {
-                var q = new Label { Text = question, Location = new Point(12, 12), AutoSize = true };
-                var name = new Label { Location = new Point(100, 63), AutoSize = true, Text = Wwe2k19SlotNames.Get(suggested) };
-                num.ValueChanged += (s, e) => name.Text = Wwe2k19SlotNames.Get((int)num.Value);
-                var ok = new Button { Text = "OK", DialogResult = DialogResult.OK, Location = new Point(270, 108) };
-                var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Location = new Point(360, 108) };
-                f.Controls.AddRange(new Control[] { q, num, name, ok, cancel });
-                f.AcceptButton = ok; f.CancelButton = cancel;
-                return f.ShowDialog(this) == DialogResult.OK ? (int)num.Value : (int?)null;
-            }
         }
     }
 }

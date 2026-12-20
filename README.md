@@ -10,6 +10,8 @@ Part of [Console Modding Arena](https://github.com/Console-Modding-Arena). Quest
 
 ## What it does
 
+- **Simple screen** (opens first): connect, load the game data, give any slot a pofo and/or moveset, inject. Backup taken automatically.
+
 - Peek, poke and dump game memory over ps4debug (port 744). All console work runs off the UI thread, one operation at a time.
 - WWE 2K19 panel: load/poke WrestlerInfo, Movesets, TeamInfo (plus the 3 universe copies) and unlimited money.
 - 9.00 keeps ASLR on, so the tool reads the game's real load address from its memory map and rebases tekken57's
@@ -26,10 +28,17 @@ Part of [Console Modding Arena](https://github.com/Console-Modding-Arena). Quest
    (9.00 is supported since v1.1.16), rename it to `ps4debug.bin` and put it in the `9.00` folder next to the exe.
    It is not included here. Tested build: v1.1.19, SHA-256 `8af40c2412768bb2cd64c46b9913ee2f7ff2f076c98f6a2f5c7c0534aee15b2e`.
    Note: the main [GoldHEN/GoldHEN](https://github.com/GoldHEN/GoldHEN/releases) download does not contain ps4debug.
-2. On the PS4 (9.00): load GoldHEN with BinLoader enabled.
-3. In the tool: enter the PS4 IP, **Send Payload**, then **Connect**.
-4. Start the game, go to the title screen, **Update Processes**, pick `eboot.bin`, **Select Process**. "Image base" fills in.
-5. Dump WrestlerInfo first and check it in a 2K19 save editor before poking anything.
+2. On the PS4 (9.00): load GoldHEN with BinLoader enabled. Start WWE 2K19 and go to the title screen (the match type menu).
+3. Open the tool. The simple screen walks you through it:
+   1. **Connect:** enter the PS4 IP and press **Send payload & connect**. It sends ps4debug only if it is not running yet.
+   2. **Select the game:** `eboot.bin` is picked for you. Press **Load game data**: it reads every superstar's wrestler info
+      (pofo) and moveset plus team info, and saves a backup in the `Backups` folder next to the exe.
+   3. **Pick a slot**, then **Choose pofo...** and **Choose moveset...** (or drop files on the list). Each turns green.
+      The file size tells which kind it is; full dumps ask which slot to take.
+   4. Press **INJECT**. When it says Success, **save in the game**: My WWE, edit any superstar, change Heel to Boo (or Cheer),
+      save all changes. Otherwise the game forgets the changes when you quit.
+4. Something wrong? **Restore backup...** writes a backup folder back into the game.
+5. **Advanced tools...** opens the full editor (peek/poke/dump, ELF loader, batch builder) on the same connection.
 
 Windows only (.NET Framework 4.8, included in Windows 10/11).
 
