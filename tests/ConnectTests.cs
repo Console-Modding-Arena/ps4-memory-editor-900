@@ -58,6 +58,7 @@ public class ConnectTests : IDisposable
         Assert.ThrowsAny<Exception>(() => d.GetProcessList()); // times out, session dropped
         Assert.False(d.IsConnected);
         fake.GoSilent = false;
+        d.ReceiveTimeout = 5000; // the short timeout above only provokes the failure; a busy CI box can need >300 ms
         d.Connect();
         Assert.Equal(1, d.GetProcessList().processes.Length);
         d.Disconnect();
