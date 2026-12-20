@@ -5,6 +5,10 @@ Port of Skiffaw's PS4 Memory Editor, with tekken57's WWE 2K19 trainer panel, fro
 
 Target game: WWE 2K19, CUSA12320, update 1.04.
 
+**New here? Read the [step-by-step guide with screenshots](docs/how-to/README.md).**
+
+![The simple screen, ready to inject](docs/how-to/img/07-both-green.png)
+
 Part of [Console Modding Arena](https://github.com/Console-Modding-Arena). Questions, testing and mod showcases on
 [Discord](https://discord.gg/UhgCaxv9ZY). Download: [latest release](https://github.com/Console-Modding-Arena/ps4-memory-editor-900/releases/latest).
 

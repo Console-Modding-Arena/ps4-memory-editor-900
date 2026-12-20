@@ -111,6 +111,24 @@ public sealed class AppDriver : IDisposable
     }
 
     const uint BM_CLICK = 0x00F5;
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern int GetSystemMetrics(int index); // 0/1 = screen width/height
+
+    // Window bounds without Windows 10/11's invisible resize border (DWM extended frame bounds).
+    static System.Drawing.Rectangle VisibleBounds(Window w)
+    {
+        try
+        {
+            IntPtr h = w.Properties.NativeWindowHandle.ValueOrDefault;
+            if (h != IntPtr.Zero && DwmGetWindowAttribute(h, 9 /* DWMWA_EXTENDED_FRAME_BOUNDS */, out RECT r, System.Runtime.InteropServices.Marshal.SizeOf<RECT>()) == 0)
+                return System.Drawing.Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom);
+            return w.BoundingRectangle;
+        }
+        catch { return System.Drawing.Rectangle.Empty; }
+    }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    struct RECT { public int Left, Top, Right, Bottom; }
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out RECT value, int size);
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 
     public void Press(string automationId) { WaitEnabled(automationId); Press(Find(automationId)); }
@@ -253,7 +271,14 @@ public sealed class AppDriver : IDisposable
         try
         {
             string safe = new string(step.Select(c => char.IsLetterOrDigit(c) || c == '-' ? c : '_').ToArray());
-            Capture.Screen().ToFile(Path.Combine(ScreenshotDir(), $"{scenario}-{++shot:00}-{safe}.png"));
+            string file = Path.Combine(ScreenshotDir(), $"{scenario}-{++shot:00}-{safe}.png");
+            // just the app's windows (main + dialogs on top), not the whole desktop; whole screen as a fallback
+            var area = AppWindows().Select(VisibleBounds)
+                .Where(r => r.Width > 0 && r.Height > 0)
+                .Aggregate(System.Drawing.Rectangle.Empty, (a, r) => a.IsEmpty ? r : System.Drawing.Rectangle.Union(a, r));
+            area = System.Drawing.Rectangle.Intersect(area, new System.Drawing.Rectangle(0, 0, GetSystemMetrics(0), GetSystemMetrics(1)));
+            if (area.Width > 50 && area.Height > 50) Capture.Rectangle(area).ToFile(file);
+            else Capture.Screen().ToFile(file);
         }
         catch { /* evidence only */ }
     }

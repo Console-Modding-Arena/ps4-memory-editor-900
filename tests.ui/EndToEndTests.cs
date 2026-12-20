@@ -59,6 +59,8 @@ public class EndToEndTests : IDisposable
     {
         var b = new byte[size];
         for (int i = 0; i < size; i++) b[i] = (byte)(seed + i * 31 + (i >> 7));
+        if (size == P.SlotSize) // a believable pofo: 175.5 cm, female, 135 lbs, Cruiserweight
+            b = TestGame.Pofo(b, characterId: 611, heightCm: 175.5, female: true, weightLbs: 135, weightClass: 1);
         string path = Path.Combine(files, name);
         File.WriteAllBytes(path, b);
         return path;
@@ -151,8 +153,10 @@ public class EndToEndTests : IDisposable
             var otherBefore = world.Read(SlotAddress(P, Wwe2k19.WrestlerInfo.Address, 101), P.SlotSize);
 
             ui.SelectSlot(slot);
+            ui.Screenshot("slot-selected");
             ui.Press("btnPofo");
             ui.OpenFile(pofo, "Choose wrestler info");
+            ui.Screenshot("pofo-chosen");
             ui.WaitFor(() => ui.RowText(slot).Contains("Test Star.pofo"), "pofo cell to turn green");
             ui.Press("btnMoveset");
             ui.OpenFile(moves, "Choose moveset");
@@ -260,22 +264,24 @@ public class EndToEndTests : IDisposable
 
             // pick slot 30 in the batch list
             var search = batch.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Edit)).First();
-            search.AsTextBox().Text = "30";
+            search.AsTextBox().Text = "100";
             ui.WaitFor(() => batch.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.ListItem))
-                .Any(i => (i.Name ?? "").StartsWith("030")), "slot 30 listed");
-            var item = batch.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.ListItem)).First(i => (i.Name ?? "").StartsWith("030"));
+                .Any(i => (i.Name ?? "").StartsWith("100")), "slot 100 listed");
+            var item = batch.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.ListItem)).First(i => (i.Name ?? "").StartsWith("100"));
             ui.Press(item); // mouse click, like a user
 
             string pofo = ModFile("batch.pofo", P.SlotSize, 11);
+            ui.Screenshot("batch-slot-selected");
             ui.Press(ui.FindByName("Import file... (or drop files here)", batch));
             ui.OpenFile(pofo, "Import into slot");
-            ui.Answer("OK", "Import into slot 30");
+            ui.Answer("OK", "Import into slot 100");
+            ui.Screenshot("batch-imported");
 
             ui.Press(ui.FindByName("Inject into PS4 now", batch));
             string report = ui.Answer("OK", "Inject result");
             Assert.Contains("OK WrestlerInfo", report);
             ui.Answer("No", "Refresh tables");
-            Assert.Equal(File.ReadAllBytes(pofo), world.Read(SlotAddress(P, Wwe2k19.WrestlerInfo.Address, 30), P.SlotSize));
+            Assert.Equal(File.ReadAllBytes(pofo), world.Read(SlotAddress(P, Wwe2k19.WrestlerInfo.Address, 100), P.SlotSize));
             ui.Screenshot("batch-injected");
         }
     }
